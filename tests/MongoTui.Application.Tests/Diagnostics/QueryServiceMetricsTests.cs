@@ -37,7 +37,7 @@ public sealed class QueryServiceMetricsTests
     {
         var expected = QueryResult.Empty(QueryResultKind.Documents);
         A.CallTo(() => _inner.FindAsync(_target, _collection, "{}", A<QueryExecutionOptions>._, A<CancellationToken>._)).Returns(expected);
-        A.CallTo(() => _shell.EvaluateAsync("db.orders.find({})", "shop", A<CancellationToken>._)).Returns(expected);
+        A.CallTo(() => _shell.EvaluateAsync("db.orders.find({})", "shop", null, A<CancellationToken>._)).Returns(expected);
         await using var service = CreateService();
 
         await ExecuteAsync(service, driver);
@@ -55,8 +55,8 @@ public sealed class QueryServiceMetricsTests
         A.CallTo(() => _fixture.Preferences.GetAsync("query.timeoutSeconds", A<CancellationToken>._)).Returns("1");
         A.CallTo(() => _inner.FindAsync(_target, _collection, "{}", A<QueryExecutionOptions>._, A<CancellationToken>._))
             .ReturnsLazily(call => WaitAsync(call.GetArgument<CancellationToken>(4)));
-        A.CallTo(() => _shell.EvaluateAsync("db.orders.find({})", "shop", A<CancellationToken>._))
-            .ReturnsLazily(call => WaitAsync(call.GetArgument<CancellationToken>(2)));
+        A.CallTo(() => _shell.EvaluateAsync("db.orders.find({})", "shop", null, A<CancellationToken>._))
+            .ReturnsLazily(call => WaitAsync(call.GetArgument<CancellationToken>(3)));
         await using var service = CreateService();
 
         var act = () => ExecuteAsync(service, driver).WaitAsync(TimeSpan.FromSeconds(5));
