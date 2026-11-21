@@ -79,15 +79,15 @@
             <div class="diagnostics-table"><QueryInsightsPanel Observations="_observations" OnSelect="SelectGroupAsync" /></div>
             <div class="diagnostics-actions">
                 <button class="button secondary" @onclick="ClearMemoryAsync">@L["Diagnostics.ClearMemory"]</button>
-                <button class="button danger" @onclick="() => _confirmClear = true">@L["Diagnostics.ClearHistory"]</button>
+                <button id="diagnostics-clear-history" class="button danger" @onclick="() => _clearConnection = Current?.Profile.Id">@L["Diagnostics.ClearHistory"]</button>
             </div>
-            @if (_confirmClear)
+            @if (_clearConnection is { } clearConnection && Current?.Profile.Id == clearConnection)
             {
                 <div class="inline-confirm">
                     <p>@L["Diagnostics.ClearConfirm"]</p>
                     <div class="diagnostics-actions">
-                        <button class="button danger" @onclick="ClearHistoryAsync">@L["Diagnostics.Confirm"]</button>
-                        <button class="button secondary" @onclick="() => _confirmClear = false">@L["Common.Cancel"]</button>
+                        <button id="diagnostics-confirm-clear" class="button danger" @onclick="() => ClearHistoryAsync(clearConnection)">@L["Diagnostics.Confirm"]</button>
+                        <button class="button secondary" @onclick="() => _clearConnection = null">@L["Common.Cancel"]</button>
                     </div>
                 </div>
             }
@@ -105,10 +105,10 @@
     private QuerySource? _source;
     private QueryMetricsSummary? _summary;
     private IReadOnlyList<QueryObservation> _observations = [];
-    private bool _follow = true, _slowOnly = true, _busy, _disposed, _settings, _confirmClear;
+    private bool _follow = true, _slowOnly = true, _busy, _disposed, _settings;
+    private ConnectionId? _clearConnection;
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _request;
-    private int _version;
     private WebConnection? Current => Catalog.Active.FirstOrDefault(item => item.Profile.Id.ToString() == _connection);
     private WebConnection? PreferredConnection => Catalog.Active.FirstOrDefault(item => item.Profile.Id == CurrentTab?.ConnectionId)
         ?? Catalog.Active.FirstOrDefault();
@@ -116,21 +116,27 @@
     {
         SelectConnection(PreferredConnection);
         Catalog.Changed += CatalogChanged;
-        await RefreshAsync(); _ = FollowAsync();
+        await RefreshAsync();
+        if (!_disposed) _ = FollowAsync(_lifetime.Token);
     }
     private void CatalogChanged() => _ = InvokeAsync(async () =>
     {
         if (_disposed) return;
         if (Current is null) SelectConnection(PreferredConnection);
-        await RefreshAsync(); StateHasChanged();
+        await RefreshAsync();
+        if (!_disposed) StateHasChanged();
     });
     private async Task ChangeConnectionAsync(ChangeEventArgs args)
     {
-        _connection = args.Value?.ToString() ?? ""; _database = DefaultDatabase(Current); await RefreshAsync();
+        SelectConnection(Catalog.Active.FirstOrDefault(item => item.Profile.Id.ToString() == args.Value?.ToString()));
+        await RefreshAsync();
     }
     private void SelectConnection(WebConnection? connection)
     {
-        _connection = connection?.Profile.Id.ToString() ?? ""; _database = DefaultDatabase(connection);
+        var id = connection?.Profile.Id.ToString() ?? "";
+        if (_connection != id) _clearConnection = null;
+        _connection = id;
+        _database = DefaultDatabase(connection);
     }
     private string DefaultDatabase(WebConnection? connection) => connection is not null && CurrentTab is { } tab
         && tab.ConnectionId == connection.Profile.Id && !string.IsNullOrWhiteSpace(tab.Database)
@@ -144,9 +150,13 @@
     private async Task SelectPageAsync(string page) { _page = page; await RefreshAsync(); }
     private async Task RefreshAsync()
     {
-        _request?.Cancel(); var version = ++_version;
-        if (Current is not { } connection || _disposed) return;
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token); _request = request;
+        if (_disposed) return;
+        var previous = _request;
+        _request = null;
+        previous?.Cancel();
+        if (Current is not { } connection) { _busy = false; return; }
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _request = request;
         request.CancelAfter(TimeSpan.FromSeconds(30)); _busy = true; _error = null;
         var page = _page; var database = _database;
         var filter = new QueryMetricsFilter { ConnectionId = connection.Profile.Id, Database = string.IsNullOrWhiteSpace(database) ? null : database,
@@ -157,11 +167,11 @@
         try
         {
             var text = await LoadAsync(connection.Target, database, page, filter, Math.Clamp(_limit, 1, 10000), request.Token);
-            if (version == _version && !_disposed) _text = text;
+            if (ReferenceEquals(_request, request) && !request.IsCancellationRequested) _text = text;
         }
         catch (OperationCanceledException) { }
-        catch (Exception exception) { if (version == _version && !_disposed) _error = L[exception is MongoTui.Domain.Exceptions.DiagnosticsException diagnostic ? diagnostic.Key : "Diagnostics.Error.Command"]; }
-        finally { if (version == _version) { _busy = false; _request = null; } }
+        catch (Exception exception) { if (ReferenceEquals(_request, request)) _error = L[exception is MongoTui.Domain.Exceptions.DiagnosticsException diagnostic ? diagnostic.Key : "Diagnostics.Error.Command"]; }
+        finally { if (ReferenceEquals(_request, request)) { _busy = false; _request = null; } }
     }
     private async Task<string> LoadAsync(MongoConnectionTarget target, string database, string page, QueryMetricsFilter filter, int limit, CancellationToken token)
     {
@@ -185,20 +195,41 @@
         return "";
     }
 
-    private async Task FollowAsync()
+    private async Task FollowAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         var elapsed = 0;
-        try { while (await timer.WaitForNextTickAsync(_lifetime.Token)) if (++elapsed >= (_page == "SlowQueries" ? 2 : 5))
-            { elapsed = 0; if (_follow && !_busy) await InvokeAsync(async () => { await RefreshAsync(); StateHasChanged(); }); } }
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (++elapsed < (_page == "SlowQueries" ? 2 : 5)) continue;
+                elapsed = 0;
+                if (!_follow || _busy) continue;
+                await InvokeAsync(async () =>
+                {
+                    await RefreshAsync();
+                    if (!_disposed) StateHasChanged();
+                });
+            }
+        }
         catch (OperationCanceledException) { }
     }
     private async Task ClearMemoryAsync() { Services.Insights.ClearMemory(); await RefreshAsync(); }
-    private async Task ClearHistoryAsync()
+    private async Task ClearHistoryAsync(ConnectionId connection)
     {
-        _confirmClear = false; if (Current is not { } connection) return;
-        try { await Services.Insights.ClearHistoryAsync(connection.Profile.Id, _lifetime.Token); await RefreshAsync(); }
+        if (_disposed || _clearConnection != connection || Current?.Profile.Id != connection) return;
+        _clearConnection = null;
+        try { await Services.Insights.ClearHistoryAsync(connection, _lifetime.Token); await RefreshAsync(); }
         catch (Exception) { if (!_disposed) _error = L["Diagnostics.Error.Command"]; }
     }
-    public void Dispose() { _disposed = true; Catalog.Changed -= CatalogChanged; _lifetime.Cancel(); _request?.Cancel(); _lifetime.Dispose(); }
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Catalog.Changed -= CatalogChanged;
+        _request = null;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
 }

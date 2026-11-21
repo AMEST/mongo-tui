@@ -28,10 +28,9 @@ public sealed class ProfilerServiceTests
     public async Task Should_KeepSuccessfulDatabase_WhenAnotherDatabaseFails()
     {
         var service = new DiagnosticsService(_gateway, TimeProvider.System);
-        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).Returns(_off);
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._))
+            .ReturnsNextFromSequence(_off, _off with { Level = ProfilingLevel.Slow });
         A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "denied", A<CancellationToken>._)).ThrowsAsync(new DiagnosticsException("Diagnostics.Error.Unauthorized"));
-        A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, "shop", ProfilingLevel.Slow, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).Returns(_off with { Level = ProfilingLevel.Slow });
 
         var results = await service.ApplyProfilerAsync(_target, new(["shop", "denied"], ProfilingLevel.Slow, new()), CancellationToken.None);
 
@@ -46,15 +45,13 @@ public sealed class ProfilerServiceTests
     {
         var service = new DiagnosticsService(_gateway, TimeProvider.System);
         var applied = _off with { Level = ProfilingLevel.All };
-        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).Returns(_off);
-        A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, "shop", ProfilingLevel.All, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).Returns(applied);
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).ReturnsNextFromSequence(_off, applied);
         await service.ApplyProfilerAsync(_target, new(["shop"], ProfilingLevel.All, new(), ConfirmAll: true), CancellationToken.None);
         A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).Returns(changedElsewhere ? _off : applied);
 
         await service.RestoreAsync(service.Leases.Single(), CancellationToken.None);
 
-        var call = A.CallTo(() => _gateway.RestoreProfilerAsync(_target, _off, _off.Options, A<CancellationToken>._));
+        var call = A.CallTo(() => _gateway.RestoreProfilerAsync(_target, _off, _off.Options, true, A<CancellationToken>._));
         if (changedElsewhere) call.MustNotHaveHappened(); else call.MustHaveHappenedOnceExactly();
         service.Leases.Should().BeEmpty();
     }
@@ -81,18 +78,18 @@ public sealed class ProfilerServiceTests
         A.CallTo(() => _gateway.GetProfilerStateAsync(_target, A<string>._, A<CancellationToken>._))
             .ReturnsLazily((MongoConnectionTarget _, string database, CancellationToken _) => states[database]);
         A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, A<string>._, ProfilingLevel.All, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).ReturnsLazily((MongoConnectionTarget _, string database,
+            A<ProfilerFilterAction>._, A<CancellationToken>._)).Invokes((MongoConnectionTarget _, string database,
                 ProfilingLevel _, ProfilerOptions _, ProfilerFilterAction _, CancellationToken _) => states[database] = states[database] with { Level = ProfilingLevel.All });
         await service.ApplyProfilerAsync(_target, new(["shop", "orders"], ProfilingLevel.All, new(), ConfirmAll: true), CancellationToken.None);
         A.CallTo(() => _gateway.RestoreProfilerAsync(_target, A<ProfilerState>.That.Matches(state => state.Database == "shop"),
-                A<ProfilerOptions?>._, A<CancellationToken>._))
+                A<ProfilerOptions?>._, true, A<CancellationToken>._))
             .ThrowsAsync(new DiagnosticsException("Diagnostics.Error.Unauthorized"));
 
         var act = () => service.DisconnectAsync(_target, CancellationToken.None);
 
         await act.Should().ThrowAsync<DiagnosticsException>();
         A.CallTo(() => _gateway.RestoreProfilerAsync(_target, A<ProfilerState>.That.Matches(state => state.Database == "orders"),
-                A<ProfilerOptions?>._, A<CancellationToken>._))
+                A<ProfilerOptions?>._, true, A<CancellationToken>._))
             .MustHaveHappenedOnceExactly();
         service.Leases.Should().BeEmpty(); service.States(_target).Should().BeEmpty();
     }
@@ -158,16 +155,14 @@ public sealed class ProfilerServiceTests
         var service = new DiagnosticsService(_gateway, TimeProvider.System);
         var options = new ProfilerOptions { SlowMs = 50 };
         var applied = _off with { Level = ProfilingLevel.Slow, Options = options };
-        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).Returns(_off);
-        A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, "shop", ProfilingLevel.Slow, options,
-            ProfilerFilterAction.Preserve, A<CancellationToken>._)).Returns(applied);
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).ReturnsNextFromSequence(_off, applied);
         await service.ApplyProfilerAsync(_target, new(["shop"], ProfilingLevel.Slow, options), CancellationToken.None);
         A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._))
             .Returns(applied with { Options = options with { SlowMs = 75 } });
 
         await service.RestoreAsync(service.Leases.Single(), CancellationToken.None);
 
-        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, _off, null, A<CancellationToken>._))
+        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, _off, null, true, A<CancellationToken>._))
             .MustHaveHappenedOnceExactly();
     }
 
@@ -189,6 +184,54 @@ public sealed class ProfilerServiceTests
         service.Leases.Should().Equal(lease);
     }
 
+    [Fact]
+    public async Task Should_RestoreOriginalSettings_WhenReadbackOfAcknowledgedReplacementFails()
+    {
+        var service = new DiagnosticsService(_gateway, TimeProvider.System);
+        var states = ConfigureGlobalProfiler();
+        await service.ApplyProfilerAsync(_target, new(["shop"], ProfilingLevel.Slow,
+            new() { SlowMs = 250, SampleRate = .5 }), CancellationToken.None);
+        using var request = new CancellationTokenSource();
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", request.Token))
+            .ReturnsNextFromSequence(Task.FromResult(states["shop"]), Task.FromException<ProfilerState>(new IOException()));
+        var results = await service.ApplyProfilerAsync(_target, new(["shop"], ProfilingLevel.All,
+            new() { SlowMs = 50, SampleRate = .2 }, ConfirmAll: true), request.Token);
+
+        await service.RestoreAsync(service.Leases.Single(), CancellationToken.None);
+
+        results.Should().ContainSingle(result => result.Error == "Diagnostics.Error.Command");
+        var restored = await service.GetProfilerStateAsync(_target, "shop", CancellationToken.None);
+        restored.Should().Be(_off);
+        service.Leases.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("{ ns: { $eq: 'shop.orders' } }", true)]
+    [InlineData("{ ns: { $eq: 'shop.audit' } }", false)]
+    public async Task Should_RestoreOwnedFields_WhenReadbackOfAcknowledgedFilterIsCanceled(string filter, bool restoreFilter)
+    {
+        var service = new DiagnosticsService(_gateway, TimeProvider.System);
+        using var request = new CancellationTokenSource();
+        var options = new ProfilerOptions { SlowMs = 50, SampleRate = .2, FilterJson = "{ ns: 'shop.orders' }" };
+        var actual = _off with { Level = ProfilingLevel.All, Options = options with { FilterJson = filter } };
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).Returns(actual);
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", request.Token)).ReturnsLazily(() =>
+        {
+            request.Cancel();
+            return Task.FromCanceled<ProfilerState>(request.Token);
+        });
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", request.Token)).Returns(_off).Once();
+        var apply = () => service.ApplyProfilerAsync(_target, new(["shop"], ProfilingLevel.All, options,
+            ConfirmAll: true, FilterAction: ProfilerFilterAction.Replace), request.Token);
+        await apply.Should().ThrowAsync<OperationCanceledException>();
+
+        await service.RestoreAsync(service.Leases.Single(), CancellationToken.None);
+
+        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, _off, _off.Options, restoreFilter, A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
+        service.Leases.Should().BeEmpty();
+    }
+
     private Dictionary<string, ProfilerState> ConfigureGlobalProfiler()
     {
         var global = new ProfilerOptions();
@@ -196,11 +239,11 @@ public sealed class ProfilerServiceTests
         A.CallTo(() => _gateway.GetProfilerStateAsync(_target, A<string>._, A<CancellationToken>._))
             .ReturnsLazily((MongoConnectionTarget _, string database, CancellationToken _) => states[database] with { Options = global });
         A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, A<string>._, A<ProfilingLevel>._, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).ReturnsLazily((MongoConnectionTarget _, string database,
+            A<ProfilerFilterAction>._, A<CancellationToken>._)).Invokes((MongoConnectionTarget _, string database,
                 ProfilingLevel level, ProfilerOptions options, ProfilerFilterAction _, CancellationToken _) =>
-                { global = options; return states[database] = states[database] with { Level = level, Options = options }; });
-        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, A<ProfilerState>._, A<ProfilerOptions?>._, A<CancellationToken>._))
-            .Invokes((MongoConnectionTarget _, ProfilerState state, ProfilerOptions? options, CancellationToken _) =>
+                { global = options; states[database] = states[database] with { Level = level, Options = options }; });
+        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, A<ProfilerState>._, A<ProfilerOptions?>._, true, A<CancellationToken>._))
+            .Invokes((MongoConnectionTarget _, ProfilerState state, ProfilerOptions? options, bool _, CancellationToken _) =>
                 { global = options ?? global; states[state.Database] = state; });
         return states;
     }
@@ -209,16 +252,15 @@ public sealed class ProfilerServiceTests
     public async Task Should_KeepServerSlowProfiler_WhenDisconnectRestorationIsDisabled()
     {
         var service = new DiagnosticsService(_gateway, TimeProvider.System);
-        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).Returns(_off);
-        A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, "shop", ProfilingLevel.Slow, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).Returns(_off with { Level = ProfilingLevel.Slow });
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._))
+            .ReturnsNextFromSequence(_off, _off with { Level = ProfilingLevel.Slow, Options = new() { SlowMs = 250 } });
         await service.ApplyProfilerAsync(_target, new(["shop"], ProfilingLevel.Slow, new() { SlowMs = 250 },
             RestoreOnExit: false, AutoDisableMinutes: 0), CancellationToken.None);
         service.Leases.Single().ExpiresAt.Should().BeNull();
 
         await service.DisconnectAsync(_target, CancellationToken.None);
 
-        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, A<ProfilerState>._, A<ProfilerOptions?>._, A<CancellationToken>._))
+        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, A<ProfilerState>._, A<ProfilerOptions?>._, A<bool>._, A<CancellationToken>._))
             .MustNotHaveHappened();
         service.Leases.Should().BeEmpty();
     }

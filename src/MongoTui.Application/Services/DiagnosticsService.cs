@@ -68,22 +68,13 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
     {
         var before = await GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
         var key = (target, database);
-        var globals = GetGlobalSettings(target, before.Options);
-        var original = _leases.TryGetValue(key, out var previous)
-            && (previous.RestoreOnExit || previous.ExpiresAt is not null)
-            && MatchesDatabaseState(before, previous.Applied) ? previous.Original : before;
-        if (request.Level != ProfilingLevel.Off && previous is null)
-        {
-            var tentative = before with { Level = request.Level, Options = request.Options with
-                { FilterJson = request.FilterAction == ProfilerFilterAction.Preserve ? before.Options.FilterJson
-                    : request.FilterAction == ProfilerFilterAction.Clear ? null : BsonTextCodec.ParseDocument(request.Options.FilterJson!).ToJson() } };
-            _leases[key] = new ProfilerLease(target, database, original, tentative, request.RestoreOnExit,
-                request.AutoDisableMinutes > 0 ? clock.GetUtcNow().AddMinutes(request.AutoDisableMinutes) : null, request.AutoDisableMinutes);
-        }
-        var actual = await gateway.SetProfilerLevelAsync(target, database, request.Level, request.Options,
+        var original = GetOriginalState(key, before);
+        var expected = ExpectedState(before, request);
+        await gateway.SetProfilerLevelAsync(target, database, request.Level, request.Options,
             request.FilterAction, cancellationToken).ConfigureAwait(false);
-        _states[key] = actual;
-        if (actual.Level == ProfilingLevel.Off)
+        var globals = GetGlobalSettings(target, before.Options);
+        ProfilerLease? lease = null;
+        if (request.Level == ProfilingLevel.Off)
         {
             globals.Keep(database);
             _leases.TryRemove(key, out _);
@@ -92,11 +83,40 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
         else
         {
             var expiresAt = request.AutoDisableMinutes > 0 ? clock.GetUtcNow().AddMinutes(request.AutoDisableMinutes) : (DateTimeOffset?)null;
-            _leases[key] = new ProfilerLease(target, database, original, actual, request.RestoreOnExit, expiresAt, request.AutoDisableMinutes);
-            globals.Apply(request.RestoreOnExit || expiresAt is not null ? database : null, actual.Options);
+            lease = new ProfilerLease(target, database, original, expected, request.RestoreOnExit, expiresAt, request.AutoDisableMinutes)
+                { FilterUnconfirmed = request.FilterAction == ProfilerFilterAction.Replace };
+            _leases[key] = lease;
+            globals.Apply(request.RestoreOnExit || expiresAt is not null ? database : null, expected.Options);
         }
+        var actual = await GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
+        if (lease is not null && actual.Level == expected.Level && (lease.FilterUnconfirmed || MatchesFilter(actual, lease)))
+            _leases[key] = lease with { Applied = actual, FilterUnconfirmed = false };
         return new(database, request.Level, actual, null);
     }
+
+    private ProfilerState GetOriginalState((MongoConnectionTarget, string) key, ProfilerState before)
+    {
+        if (!_leases.TryGetValue(key, out var previous) || !(previous.RestoreOnExit || previous.ExpiresAt is not null)
+            || !MatchesLease(before, previous)) return before;
+        return MatchesFilter(before, previous) ? previous.Original : previous.Original with
+        {
+            Options = previous.Original.Options with { FilterJson = before.Options.FilterJson }
+        };
+    }
+
+    private static ProfilerState ExpectedState(ProfilerState before, ProfilerApplyRequest request) => before with
+    {
+        Level = request.Level,
+        Options = request.Level == ProfilingLevel.Off ? before.Options : request.Options with
+        {
+            FilterJson = request.FilterAction switch
+            {
+                ProfilerFilterAction.Preserve => before.Options.FilterJson,
+                ProfilerFilterAction.Clear => null,
+                _ => BsonTextCodec.ParseDocument(request.Options.FilterJson!).ToJson()
+            }
+        }
+    };
 
     public async Task RestoreAsync(ProfilerLease lease, CancellationToken cancellationToken)
     {
@@ -111,16 +131,18 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
         if (!_leases.TryGetValue(key, out var current) || current != lease) return;
         var actual = await GetProfilerStateAsync(lease.Target, lease.Database, cancellationToken).ConfigureAwait(false);
         var globals = GetGlobalSettings(lease.Target, actual.Options);
-        if (MatchesDatabaseState(actual, lease.Applied))
+        var matches = MatchesLease(actual, lease);
+        if (matches)
         {
             var globalOptions = globals.RestorationFor(lease.Database);
-            await gateway.RestoreProfilerAsync(lease.Target, lease.Original, globalOptions, cancellationToken).ConfigureAwait(false);
+            await gateway.RestoreProfilerAsync(lease.Target, lease.Original, globalOptions, MatchesFilter(actual, lease), cancellationToken)
+                .ConfigureAwait(false);
             globals.Remove(lease.Database);
-            await GetProfilerStateAsync(lease.Target, lease.Database, cancellationToken).ConfigureAwait(false);
         }
         else globals.Keep(lease.Database);
         _leases.TryRemove(key, out _);
         ForgetGlobalSettingsIfUnused(lease.Target);
+        if (matches) await GetProfilerStateAsync(lease.Target, lease.Database, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task DisconnectAsync(MongoConnectionTarget target, CancellationToken cancellationToken)
@@ -176,8 +198,25 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
         if (!_leases.Keys.Any(key => key.Item1 == target)) _globalSettings.Remove(target);
     }
 
-    private static bool MatchesDatabaseState(ProfilerState actual, ProfilerState applied) =>
-        actual.Level == applied.Level && actual.Options.FilterJson == applied.Options.FilterJson;
+    private static bool MatchesLease(ProfilerState actual, ProfilerLease lease) =>
+        actual.Level == lease.Applied.Level && (lease.FilterUnconfirmed || MatchesFilter(actual, lease));
+
+    private static bool MatchesFilter(ProfilerState actual, ProfilerLease lease)
+    {
+        var observed = actual.Options.FilterJson;
+        var applied = lease.Applied.Options.FilterJson;
+        if (observed == applied) return true;
+        if (!lease.FilterUnconfirmed || observed is null || applied is null) return false;
+
+        // A single scalar equality can come back as an explicit $eq expression.
+        var requested = BsonTextCodec.ParseDocument(applied);
+        var current = BsonTextCodec.ParseDocument(observed);
+        if (requested.ElementCount != 1 || current.ElementCount != 1) return false;
+        var field = requested.GetElement(0);
+        return !field.Name.StartsWith('$') && field.Value is not (BsonDocument or BsonArray or BsonRegularExpression)
+            && current.TryGetValue(field.Name, out var value) && value is BsonDocument { ElementCount: 1 } comparison
+            && comparison.TryGetValue("$eq", out var equalTo) && equalTo.Equals(field.Value);
+    }
 
     private static void Validate(ProfilerApplyRequest request)
     {
@@ -194,4 +233,8 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
 }
 
 public sealed record ProfilerLease(MongoConnectionTarget Target, string Database, ProfilerState Original,
-    ProfilerState Applied, bool RestoreOnExit, DateTimeOffset? ExpiresAt, int AutoDisableMinutes);
+    ProfilerState Applied, bool RestoreOnExit, DateTimeOffset? ExpiresAt, int AutoDisableMinutes)
+{
+    // MongoDB can normalize a replacement filter. Until readback, only matching filters are safe to overwrite.
+    internal bool FilterUnconfirmed { get; init; }
+}

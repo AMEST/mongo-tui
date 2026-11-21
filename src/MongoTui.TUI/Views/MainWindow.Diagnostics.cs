@@ -12,7 +12,11 @@ public sealed partial class MainWindow
     private readonly DiagnosticsServices? _diagnostics;
     private void InitializeProfilerIndicator()
     {
-        var indicator = new Label { X = 0, Y = Pos.AnchorEnd(2), Width = Dim.Fill(), Visible = false };
+        var indicator = new Label
+        {
+            X = 0, Y = Pos.AnchorEnd(2), Width = Dim.Fill(), Visible = false,
+            HotKeySpecifier = new('\uFFFF'),
+        };
         Add(indicator);
         Initialized += (_, _) =>
         {

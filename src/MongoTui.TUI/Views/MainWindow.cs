@@ -158,6 +158,7 @@ public sealed partial class MainWindow : Window
             X = 0,
             Y = Pos.AnchorEnd(1),
             Width = Dim.Fill(),
+            HotKeySpecifier = new('\uFFFF'),
             Text = localizer.Get(LocalizationKeys.Status.Hint),
         };
         Add(_status);

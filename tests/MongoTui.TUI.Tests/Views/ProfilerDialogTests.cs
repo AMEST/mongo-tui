@@ -34,7 +34,7 @@ public sealed class ProfilerDialogTests
             .ReturnsLazily((string key, CancellationToken _) => values.GetValueOrDefault(key));
         A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).ReturnsLazily(() => _actual);
         A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, "shop", A<ProfilingLevel>._, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).ReturnsLazily((MongoConnectionTarget _, string _, ProfilingLevel level,
+            A<ProfilerFilterAction>._, A<CancellationToken>._)).Invokes((MongoConnectionTarget _, string _, ProfilingLevel level,
                 ProfilerOptions options, ProfilerFilterAction _, CancellationToken _) => _actual = _actual with { Level = level, Options = options });
     }
 

@@ -116,6 +116,60 @@ public sealed class DiagnosticsPageTests
         ((await renderer.AttributeAsync("#profiler-scope", "value"))?.ToString()).Should().Be("shop");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Should_DismissHistoryConfirmation_WhenSelectedConnectionChanges(bool disconnect)
+    {
+        await using var fixture = new WorkspaceFixture();
+        var first = await fixture.Catalog.ConnectAsync(fixture.Profile, CancellationToken.None);
+        var other = await ConnectOtherAsync(fixture);
+        var tab = fixture.Workspace.Open(first.Profile.Id, "demo", null);
+        var history = A.Fake<IQueryMetricsRepository>();
+        using var services = Services(fixture, ProfilerGateway(), history);
+        await using var renderer = new ComponentTestRenderer(services);
+        await renderer.MountAsync<DiagnosticsPage>(new() { [nameof(DiagnosticsPage.CurrentTab)] = tab });
+        await renderer.ClickAsync("#diagnostics-clear-history");
+        (await renderer.TextAsync()).Should().Contain(fixture.Text["Diagnostics.ClearConfirm"]);
+
+        if (disconnect) await renderer.Dispatcher.InvokeAsync(() => fixture.Catalog.DisconnectAsync(first.Profile.Id));
+        else await renderer.ChangeAsync("#diagnostics-connection", other.Profile.Id.ToString());
+
+        (await renderer.TextAsync()).Should().NotContain(fixture.Text["Diagnostics.ClearConfirm"]);
+        A.CallTo(() => history.ClearAsync(A<ConnectionId?>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await renderer.ClickAsync("#diagnostics-clear-history");
+        await renderer.ClickAsync("#diagnostics-confirm-clear");
+        A.CallTo(() => history.ClearAsync(other.Profile.Id, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
+    public async Task Should_CancelRefreshAndAllowDisposal_WhenLastConnectionIsDisconnected()
+    {
+        await using var fixture = new WorkspaceFixture();
+        var connection = await fixture.Catalog.ConnectAsync(fixture.Profile, CancellationToken.None);
+        var gateway = ProfilerGateway();
+        using var services = Services(fixture, gateway);
+        await using var renderer = new ComponentTestRenderer(services);
+        await renderer.MountAsync<DiagnosticsPage>([]);
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new TaskCompletionSource<ProfilerState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        A.CallTo(() => gateway.GetProfilerStateAsync(connection.Target, "demo", A<CancellationToken>._))
+            .ReturnsLazily((MongoConnectionTarget _, string _, CancellationToken token) =>
+            {
+                started.SetResult(token);
+                return pending.Task.WaitAsync(token);
+            }).Once();
+        var refresh = renderer.ClickAsync("#diagnostics-refresh");
+        var request = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await renderer.Dispatcher.InvokeAsync(() => fixture.Catalog.DisconnectAsync(connection.Profile.Id));
+
+        await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+        request.IsCancellationRequested.Should().BeTrue();
+        (await renderer.TextAsync()).Should().Contain(fixture.Text["Diagnostics.NoConnection"]);
+        await renderer.CloseAsync();
+    }
+
     private static async Task<WebConnection> ConnectOtherAsync(WorkspaceFixture fixture)
     {
         var profile = ConnectionProfile.Create(ConnectionId.New(), "Other", "mongodb://localhost:27018");
@@ -131,12 +185,12 @@ public sealed class DiagnosticsPageTests
         return gateway;
     }
 
-    private static ServiceProvider Services(WorkspaceFixture fixture, IMongoDiagnosticsGateway gateway)
+    private static ServiceProvider Services(WorkspaceFixture fixture, IMongoDiagnosticsGateway gateway, IQueryMetricsRepository? history = null)
     {
         var registrations = new ServiceCollection(); registrations.AddLogging();
         registrations.AddSingleton(fixture.Text); registrations.AddSingleton(fixture.Catalog);
         var settings = new DiagnosticsSettingsService(fixture.Settings);
-        var insights = new QueryInsightsService(A.Fake<IQueryMetricsStore>(), A.Fake<IQueryMetricsRepository>(), settings);
+        var insights = new QueryInsightsService(A.Fake<IQueryMetricsStore>(), history ?? A.Fake<IQueryMetricsRepository>(), settings);
         registrations.AddSingleton(insights);
         registrations.AddSingleton(new DiagnosticsServices(new DiagnosticsService(gateway, TimeProvider.System),
             new ExplainService(gateway, new SettingsService(fixture.Settings), settings), insights, settings, new QueryMetricsQueue()));

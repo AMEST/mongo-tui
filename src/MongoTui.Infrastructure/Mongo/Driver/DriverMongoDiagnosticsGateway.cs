@@ -29,12 +29,12 @@ public sealed partial class DriverMongoDiagnosticsGateway(DriverMongoGateway dri
         }
     }
 
-    public async Task RestoreProfilerAsync(MongoConnectionTarget target, ProfilerState original, ProfilerOptions? globalOptions,
+    public async Task RestoreProfilerAsync(MongoConnectionTarget target, ProfilerState original, ProfilerOptions? globalOptions, bool restoreFilter,
         CancellationToken cancellationToken)
     {
-        var command = new BsonDocument { { WireProfile, (int)original.Level },
-            { WireFilter, original.Options.FilterJson is { } filter
-                ? BsonTextCodec.ParseDocument(filter) : (BsonValue)WireUnset } };
+        var command = new BsonDocument(WireProfile, (int)original.Level);
+        if (restoreFilter)
+            command[WireFilter] = original.Options.FilterJson is { } filter ? BsonTextCodec.ParseDocument(filter) : (BsonValue)WireUnset;
         if (globalOptions is not null)
         {
             command[WireSlowms] = globalOptions.SlowMs;
@@ -53,7 +53,7 @@ public sealed partial class DriverMongoDiagnosticsGateway(DriverMongoGateway dri
             null, true, null);
     }
 
-    public async Task<ProfilerState> SetProfilerLevelAsync(MongoConnectionTarget target, string database, ProfilingLevel level,
+    public Task SetProfilerLevelAsync(MongoConnectionTarget target, string database, ProfilingLevel level,
         ProfilerOptions options, ProfilerFilterAction filterAction, CancellationToken cancellationToken)
     {
         var command = new BsonDocument(WireProfile, (int)level);
@@ -64,8 +64,7 @@ public sealed partial class DriverMongoDiagnosticsGateway(DriverMongoGateway dri
             if (filterAction == ProfilerFilterAction.Replace) command[WireFilter] = BsonTextCodec.ParseDocument(options.FilterJson!);
             if (filterAction == ProfilerFilterAction.Clear) command[WireFilter] = WireUnset;
         }
-        await CommandAsync(target, database, command, cancellationToken).ConfigureAwait(false);
-        return await GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
+        return CommandAsync(target, database, command, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ProfilerEntry>> ReadProfilerAsync(MongoConnectionTarget target, string database,

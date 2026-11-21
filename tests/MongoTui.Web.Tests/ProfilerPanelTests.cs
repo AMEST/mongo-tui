@@ -23,9 +23,10 @@ public sealed class ProfilerPanelTests
     {
         var gateway = A.Fake<IMongoDiagnosticsGateway>(); var target = new MongoConnectionTarget("mongodb://localhost");
         var original = new ProfilerState("shop", ProfilingLevel.Off, new(), null, true, null);
-        A.CallTo(() => gateway.GetProfilerStateAsync(target, "shop", A<CancellationToken>._)).Returns(original);
+        var actual = original;
+        A.CallTo(() => gateway.GetProfilerStateAsync(target, "shop", A<CancellationToken>._)).ReturnsLazily(() => actual);
         A.CallTo(() => gateway.SetProfilerLevelAsync(target, "shop", ProfilingLevel.All, A<ProfilerOptions>._, A<ProfilerFilterAction>._,
-            A<CancellationToken>._)).Returns(original with { Level = ProfilingLevel.All });
+            A<CancellationToken>._)).Invokes(() => actual = original with { Level = ProfilingLevel.All });
         using var services = Services(gateway, language);
         await using var renderer = new ComponentTestRenderer(services);
         await renderer.MountAsync<ProfilerPanel>(new() { [nameof(ProfilerPanel.Target)] = target, [nameof(ProfilerPanel.Database)] = "shop" });
@@ -80,7 +81,7 @@ public sealed class ProfilerPanelTests
         var actual = new ProfilerState("shop", ProfilingLevel.Off, new(), null, true, null);
         A.CallTo(() => gateway.GetProfilerStateAsync(target, "shop", A<CancellationToken>._)).ReturnsLazily(() => actual);
         A.CallTo(() => gateway.SetProfilerLevelAsync(target, "shop", A<ProfilingLevel>._, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).ReturnsLazily((MongoConnectionTarget _, string _, ProfilingLevel level,
+            A<ProfilerFilterAction>._, A<CancellationToken>._)).Invokes((MongoConnectionTarget _, string _, ProfilingLevel level,
                 ProfilerOptions options, ProfilerFilterAction _, CancellationToken _) => actual = actual with { Level = level, Options = options });
         var store = MemoryStore();
         using (var first = Services(gateway, language, store))
@@ -119,9 +120,10 @@ public sealed class ProfilerPanelTests
     {
         var gateway = A.Fake<IMongoDiagnosticsGateway>(); var target = new MongoConnectionTarget("mongodb://localhost") { ConnectionId = ConnectionId.New() };
         var before = new ProfilerState("shop", ProfilingLevel.Off, new(), null, true, null);
-        A.CallTo(() => gateway.GetProfilerStateAsync(target, "shop", A<CancellationToken>._)).Returns(before);
+        var actual = before;
+        A.CallTo(() => gateway.GetProfilerStateAsync(target, "shop", A<CancellationToken>._)).ReturnsLazily(() => actual);
         A.CallTo(() => gateway.SetProfilerLevelAsync(target, "shop", ProfilingLevel.Slow, A<ProfilerOptions>._,
-            A<ProfilerFilterAction>._, A<CancellationToken>._)).Returns(before with { Level = ProfilingLevel.Slow });
+            A<ProfilerFilterAction>._, A<CancellationToken>._)).Invokes(() => actual = before with { Level = ProfilingLevel.Slow });
         var store = A.Fake<ISettingsStore>();
         A.CallTo(() => store.SetAsync(A<string>._, A<string>._, A<CancellationToken>._)).ThrowsAsync(new IOException());
         using var services = Services(gateway, "en", store); await using var renderer = new ComponentTestRenderer(services);

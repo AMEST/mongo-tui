@@ -51,7 +51,14 @@ public sealed class ExplainDialog : DiagnosticDialogBase
 
     private void AddLabels(string? database)
     {
-        Add(new Label { X = 1, Y = 0, Width = Dim.Fill(1), Text = Localizer.Get("Diagnostics.Database") + ": " + database });
+        Add(new Label
+        {
+            X = 1,
+            Y = 0,
+            Width = Dim.Fill(1),
+            HotKeySpecifier = new('\uFFFF'),
+            Text = Localizer.Get("Diagnostics.Database") + ": " + database,
+        });
         Add(new Label { X = 1, Y = 1, Height = 2, Width = Dim.Fill(1), Text = Localizer.Get("Explain.Instructions") });
         Add(new Label { X = 1, Y = 3, Text = Localizer.Get("Explain.Query") });
         Add(new Label { X = 1, Y = 7, Text = Localizer.Get("Explain.Verbosity") });

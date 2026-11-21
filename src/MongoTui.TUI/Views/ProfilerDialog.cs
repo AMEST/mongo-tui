@@ -19,7 +19,11 @@ public sealed class ProfilerDialog : DiagnosticDialogBase
     private readonly TextField _scope = new(), _threshold = new(), _sample = new(), _filter = new(), _minutes = new();
     private readonly CheckBox _restore = new() { X = 1, Y = 8 };
     private readonly CheckBox _mirror = new() { X = 1, Y = 9, Width = Dim.Fill(1) };
-    private readonly Label _actual = new() { X = 1, Y = 12, Height = Dim.Fill(4), Width = Dim.Fill(1) };
+    private readonly Label _actual = new()
+    {
+        X = 1, Y = 12, Height = Dim.Fill(4), Width = Dim.Fill(1),
+        HotKeySpecifier = new('\uFFFF'),
+    };
     private ProfilerPreferences? _preferences;
     private bool _initialized, _hydrating;
     public ProfilerDialog(DiagnosticsServices services, MongoConnectionTarget target, string database, IReadOnlyList<string> databases,

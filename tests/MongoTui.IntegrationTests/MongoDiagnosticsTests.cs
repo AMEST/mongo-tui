@@ -21,8 +21,9 @@ public sealed class MongoDiagnosticsTests(MongoFixture fixture) : IClassFixture<
         var original = await gateway.GetProfilerStateAsync(target, database, CancellationToken.None);
         try
         {
-            var actual = await gateway.SetProfilerLevelAsync(target, database, ProfilingLevel.All, new(), ProfilerFilterAction.Clear, CancellationToken.None);
+            await gateway.SetProfilerLevelAsync(target, database, ProfilingLevel.All, new(), ProfilerFilterAction.Clear, CancellationToken.None);
 
+            var actual = await gateway.GetProfilerStateAsync(target, database, CancellationToken.None);
             actual.Level.Should().Be(ProfilingLevel.All);
             (await gateway.GetServerStatusAsync(target, CancellationToken.None)).Version.Should().NotBeNullOrEmpty();
             var context = new QueryExecutionContext { Target = target, ConnectionId = ConnectionId.New(), TabId = Guid.NewGuid(), Database = database, Script = "db.orders.find({})" };
@@ -34,7 +35,7 @@ public sealed class MongoDiagnosticsTests(MongoFixture fixture) : IClassFixture<
         }
         finally
         {
-            await gateway.RestoreProfilerAsync(target, original, original.Options, CancellationToken.None);
+            await gateway.RestoreProfilerAsync(target, original, original.Options, true, CancellationToken.None);
             await driver.DropDatabaseAsync(target, DatabaseName.Create(database), CancellationToken.None);
         }
     }
@@ -60,7 +61,7 @@ public sealed class MongoDiagnosticsTests(MongoFixture fixture) : IClassFixture<
         }
         finally
         {
-            await gateway.RestoreProfilerAsync(target, original, original.Options, CancellationToken.None);
+            await gateway.RestoreProfilerAsync(target, original, original.Options, true, CancellationToken.None);
             await driver.DropDatabaseAsync(target, DatabaseName.Create(database), CancellationToken.None);
         }
     }
