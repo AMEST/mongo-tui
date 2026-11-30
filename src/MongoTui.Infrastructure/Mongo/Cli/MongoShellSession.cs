@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using MongoDB.Bson;
-using MongoTui.Application.Services;
 using MongoTui.Application.Abstractions.Mongo;
 using MongoTui.Application.Abstractions.Process;
 using MongoTui.Application.Models;
@@ -15,8 +13,6 @@ namespace MongoTui.Infrastructure.Mongo.Cli;
 /// </summary>
 public sealed class MongoShellSession : IMongoShellSession
 {
-    private const string ScalarValueField = "value";
-    private const string ScalarOutputField = "output";
     private readonly IProcessRunner _runner;
     private readonly MongoToolsLocator _tools;
     private readonly MongoConnectionTarget _target;
@@ -39,10 +35,11 @@ public sealed class MongoShellSession : IMongoShellSession
     {
         _logger.LogDebug("mongosh: evaluating script ({ScriptLength} chars)", script.Length);
 
-        var result = await _runner.RunAsync(CreateRequest(script, database, output), cancellationToken).ConfigureAwait(false);
+        await using var capture = new ShellResultCapture(output);
+        var result = await _runner.RunAsync(CreateRequest(script, database, capture), cancellationToken).ConfigureAwait(false);
 
         _logger.LogDebug(
-            "mongosh: exit={ExitCode}, stdout={StdoutChars} chars, stderr={StderrChars} chars",
+            "mongosh: exit={ExitCode}, captured stdout={StdoutChars} chars, captured stderr={StderrChars} chars",
             result.ExitCode,
             result.StandardOutput.Length,
             result.StandardError.Length);
@@ -54,22 +51,25 @@ public sealed class MongoShellSession : IMongoShellSession
 
         if (!string.IsNullOrWhiteSpace(result.StandardError))
         {
-            _logger.LogWarning("mongosh wrote {StderrChars} stderr characters", result.StandardError.Length);
+            _logger.LogWarning("Captured {StderrChars} characters from mongosh stderr", result.StandardError.Length);
         }
 
-        return new QueryResult { Kind = QueryResultKind.Scalar, Documents = ParseDocuments(result.StandardOutput.Trim()) };
+        return new QueryResult { Kind = QueryResultKind.Scalar, Documents = await capture.ReadDocumentsAsync(result, cancellationToken).ConfigureAwait(false) };
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private ProcessRequest CreateRequest(string script, string? database, ScriptOutput? output)
+    private ProcessRequest CreateRequest(string script, string? database, ShellResultCapture capture)
     {
         // Preserve the types still available to the shell. Editors reload through the driver.
         var arguments = new List<string> { _target.ConnectionString, "--quiet", "--norc", "--json=canonical" };
         if (database is not null)
             arguments.AddRange(["--eval", $"db = db.getSiblingDB({JsonSerializer.Serialize(database)})"]);
         arguments.AddRange(["--eval", script]);
-        return new ProcessRequest(_tools.Resolve("mongosh"), arguments) { OnOutput = output is null ? null : output.AppendAsync };
+        return new ProcessRequest(_tools.Resolve("mongosh"), arguments) {
+            OnOutput = capture.AppendAsync,
+            CaptureTailCharacters = ScriptOutput.PreviewCharacters,
+        };
     }
 
     private static string DescribeError(ProcessResult result)
@@ -136,35 +136,5 @@ public sealed class MongoShellSession : IMongoShellSession
         var start = index;
         while (start > 0 && text[start - 1] == '\\') start--;
         return (index - start) % 2 != 0;
-    }
-
-    private static IReadOnlyList<BsonDocument> ParseDocuments(string text)
-    {
-        if (text.Length == 0)
-        {
-            return [];
-        }
-
-        try
-        {
-            if (text.StartsWith('['))
-                return BsonTextCodec.ParseValue(text).AsBsonArray
-                    .Select(value => value as BsonDocument ?? new BsonDocument(ScalarValueField, value))
-                    .ToList();
-
-            if (text.StartsWith('{'))
-            {
-                // Canonical Extended JSON also wraps scalars, e.g. {"$numberInt":"2"}.
-                var value = BsonTextCodec.ParseValue(text);
-                return [value as BsonDocument ?? new BsonDocument(ScalarOutputField, value.ToString() ?? string.Empty)];
-            }
-        }
-        catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidOperationException
-            or OverflowException or BsonSerializationException)
-        {
-            // Log lines can look like JSON without being a structured return value.
-        }
-
-        return [new BsonDocument(ScalarOutputField, text)];
     }
 }

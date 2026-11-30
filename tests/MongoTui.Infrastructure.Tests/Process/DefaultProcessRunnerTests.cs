@@ -30,6 +30,30 @@ public sealed class DefaultProcessRunnerTests
         result.Succeeded.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Should_RetainOnlyTailPerPipe_WhenCaptureLimitIsSet()
+    {
+        var seen = new ConcurrentQueue<ProcessOutput>();
+        var command = OperatingSystem.IsWindows()
+            ? new ProcessRequest("cmd.exe", ["/d", "/c", "echo abcdefghijkl & echo mnopqrstuvwx 1>&2"])
+            : new ProcessRequest("/bin/sh", ["-c", "printf abcdefghijkl; printf mnopqrstuvwx >&2"]);
+        var request = command with
+        {
+            CaptureTailCharacters = 5,
+            OnOutput = chunk => { seen.Enqueue(chunk); return ValueTask.CompletedTask; },
+        };
+
+        var result = await new DefaultProcessRunner().RunAsync(request, CancellationToken.None);
+
+        var stdout = string.Concat(seen.Where(chunk => !chunk.IsStandardError).Select(chunk => chunk.Text));
+        var stderr = string.Concat(seen.Where(chunk => chunk.IsStandardError).Select(chunk => chunk.Text));
+        stdout.Should().Contain("abcdefghijkl");
+        stderr.Should().Contain("mnopqrstuvwx");
+        result.StandardOutput.Should().Be(stdout[^5..]);
+        result.StandardError.Should().Be(stderr[^5..]);
+        result.StandardOutputTruncated.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

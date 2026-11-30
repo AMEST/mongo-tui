@@ -21,6 +21,18 @@ internal sealed class MongoContainerProcessRunner(MongoDbContainer container) : 
             await onOutput(new(result.Stdout, false)).ConfigureAwait(false);
             await onOutput(new(result.Stderr, true)).ConfigureAwait(false);
         }
-        return new ProcessResult(checked((int)(result.ExitCode ?? -1)), result.Stdout, result.Stderr);
+        var limit = request.CaptureTailCharacters ?? int.MaxValue;
+        return new ProcessResult(checked((int)(result.ExitCode ?? -1)), Tail(result.Stdout, limit), Tail(result.Stderr, limit))
+        {
+            StandardOutputTruncated = result.Stdout.Length > limit,
+        };
+    }
+
+    private static string Tail(string text, int limit)
+    {
+        if (text.Length <= limit) return text;
+        var start = text.Length - limit;
+        if (start < text.Length && char.IsLowSurrogate(text[start])) start++;
+        return text[start..];
     }
 }

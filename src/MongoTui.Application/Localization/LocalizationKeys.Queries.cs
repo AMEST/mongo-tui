@@ -155,6 +155,7 @@ public static partial class LocalizationKeys
         public const string OutputPreview = "Result.OutputPreview";
         public const string OutputSaved = "Result.OutputSaved";
         public const string Raw = "Result.Raw";
+        public const string ReplaceOutput = "Result.ReplaceOutput";
         public const string SaveOutput = "Result.SaveOutput";
         public const string Table = "Result.Table";
         public const string Tree = "Result.Tree";

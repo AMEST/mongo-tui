@@ -20,11 +20,20 @@ public sealed partial class MainWindow
         application.Run(dialog);
         if (dialog.Canceled || dialog.FileName is not { Length: > 0 } path) return;
 
+        var overwrite = File.Exists(path);
+        if (overwrite)
+        {
+            using var confirmation = new ConfirmDialog(_localizer, application, dialog.Title,
+                _localizer.Format(LocalizationKeys.Result.ReplaceOutput, path));
+            application.Run(confirmation);
+            if (!confirmation.Confirmed) return;
+        }
+
         var cancellationToken = _documentLifetime.Token;
         string message;
         try
         {
-            await SaveOutputAsync(output, path, cancellationToken).ConfigureAwait(false);
+            await SaveOutputAsync(output, path, overwrite, cancellationToken).ConfigureAwait(false);
             message = _localizer.Format(LocalizationKeys.Result.OutputSaved, path);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
@@ -37,7 +46,7 @@ public sealed partial class MainWindow
             }).ConfigureAwait(false);
     }
 
-    private static async Task SaveOutputAsync(ScriptOutput output, string path, CancellationToken cancellationToken)
+    internal static async Task SaveOutputAsync(ScriptOutput output, string path, bool overwrite, CancellationToken cancellationToken)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var temporary = Path.Combine(directory, $".mongotui-output-{Guid.NewGuid():N}.tmp");
@@ -53,7 +62,7 @@ public sealed partial class MainWindow
             await using (var destination = new FileStream(temporary, options))
                 await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, path);
+            File.Move(temporary, path, overwrite);
         }
         finally { File.Delete(temporary); }
     }

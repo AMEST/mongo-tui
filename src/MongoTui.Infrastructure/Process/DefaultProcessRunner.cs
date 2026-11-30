@@ -14,19 +14,24 @@ public sealed class DefaultProcessRunner : IProcessRunner
 
         using var execution = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stop = execution.Token.Register(() => Kill(process));
-        var standardOutput = CaptureAsync(process.StandardOutput, request.OnOutput, false, execution);
-        var standardError = CaptureAsync(process.StandardError, request.OnOutput, true, execution);
+        var standardOutput = CaptureAsync(process.StandardOutput, request, false, execution);
+        var standardError = CaptureAsync(process.StandardError, request, true, execution);
         await Task.WhenAll(process.WaitForExitAsync(execution.Token), standardOutput, standardError).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return new ProcessResult(process.ExitCode, await standardOutput.ConfigureAwait(false), await standardError.ConfigureAwait(false));
+        var stdout = await standardOutput.ConfigureAwait(false);
+        var stderr = await standardError.ConfigureAwait(false);
+        return new ProcessResult(process.ExitCode, stdout.Text, stderr.Text) { StandardOutputTruncated = stdout.Truncated };
     }
 
-    private static async Task<string> CaptureAsync(StreamReader reader, Func<ProcessOutput, ValueTask>? onOutput,
+    private static async Task<(string Text, bool Truncated)> CaptureAsync(StreamReader reader, ProcessRequest request,
         bool isStandardError, CancellationTokenSource execution)
     {
         try
         {
-            if (onOutput is null) return await reader.ReadToEndAsync(execution.Token).ConfigureAwait(false);
+            if (request.OnOutput is not { } onOutput)
+                return (await reader.ReadToEndAsync(execution.Token).ConfigureAwait(false), false);
+
+            var truncated = false;
 
             var buffer = new char[4096];
             var text = new StringBuilder();
@@ -41,9 +46,16 @@ public sealed class DefaultProcessRunner : IProcessRunner
                 if (pending > 0) buffer[0] = buffer[count - 1];
                 if (chunk.Length == 0) continue;
                 text.Append(chunk);
+                if (request.CaptureTailCharacters is { } limit && text.Length > limit)
+                {
+                    var remove = text.Length - limit;
+                    if (remove < text.Length && char.IsLowSurrogate(text[remove])) remove++;
+                    text.Remove(0, remove);
+                    truncated = true;
+                }
                 await onOutput(new ProcessOutput(chunk, isStandardError)).ConfigureAwait(false);
             }
-            return text.ToString();
+            return (text.ToString(), truncated);
         }
         catch when (!execution.IsCancellationRequested)
         {

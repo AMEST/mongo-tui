@@ -7,6 +7,9 @@ public sealed record ProcessRequest(
     string? WorkingDirectory = null,
     IReadOnlyDictionary<string, string>? Environment = null)
 {
+    /// <summary>When streaming, retain only this many trailing characters per pipe in the process result.</summary>
+    public int? CaptureTailCharacters { get; init; }
+
     /// <summary>Receives text as the process produces it. The two pipes can report concurrently.</summary>
     public Func<ProcessOutput, ValueTask>? OnOutput { get; init; }
 }

@@ -161,6 +161,7 @@
   <data name="Result.OpenOutput" xml:space="preserve"><value>Открыть вывод</value></data>
   <data name="Result.OutputPreview" xml:space="preserve"><value>Показан конец вывода. Сохраните вывод, чтобы получить весь лог.</value></data>
   <data name="Result.OutputSaved" xml:space="preserve"><value>Вывод сохранён в {0}.</value></data>
+  <data name="Result.ReplaceOutput" xml:space="preserve"><value>Заменить существующий файл {0}?</value></data>
   <data name="Result.SaveOutput" xml:space="preserve"><value>Сохранить вывод…</value></data>
   <data name="Result.CopyAll" xml:space="preserve"><value>Копировать всё</value></data>
   <data name="Result.CopyDocument" xml:space="preserve"><value>Копировать документ (JSON)</value></data>
