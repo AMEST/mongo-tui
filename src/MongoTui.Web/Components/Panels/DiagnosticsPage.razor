@@ -134,7 +134,14 @@
     private void SelectConnection(WebConnection? connection)
     {
         var id = connection?.Profile.Id.ToString() ?? "";
-        if (_connection != id) _clearConnection = null;
+        if (_connection != id)
+        {
+            _clearConnection = null;
+            _observations = [];
+            _summary = null;
+            _text = "";
+            _error = null;
+        }
         _connection = id;
         _database = DefaultDatabase(connection);
     }

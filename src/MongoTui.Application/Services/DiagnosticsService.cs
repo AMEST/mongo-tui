@@ -25,13 +25,20 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
 
     public async Task RefreshProfilerStateAsync(MongoConnectionTarget target, string database, CancellationToken cancellationToken)
     {
-        try { await GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false); }
-        catch (OperationCanceledException) { throw; }
+        var key = (target, database);
+        _states.TryGetValue(key, out var previous);
+        try
+        {
+            var state = await gateway.GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
+            if (previous is null) _states.TryAdd(key, state);
+            else _states.TryUpdate(key, state, previous);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
         {
-            if (_states.TryGetValue((target, database), out var previous))
-                _states[(target, database)] = previous with { IsAvailable = false,
-                    ErrorCode = exception is DiagnosticsException diagnostic ? diagnostic.Key : "Diagnostics.Error.Command" };
+            if (previous is not null)
+                _states.TryUpdate(key, previous with { IsAvailable = false,
+                    ErrorCode = exception is DiagnosticsException diagnostic ? diagnostic.Key : "Diagnostics.Error.Command" }, previous);
         }
     }
 
@@ -70,8 +77,8 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
         var key = (target, database);
         var original = GetOriginalState(key, before);
         var expected = ExpectedState(before, request);
-        await gateway.SetProfilerLevelAsync(target, database, request.Level, request.Options,
-            request.FilterAction, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        await WriteProfilerLevelAsync(target, database, request, expected).ConfigureAwait(false);
         var globals = GetGlobalSettings(target, before.Options);
         ProfilerLease? lease = null;
         if (request.Level == ProfilingLevel.Off)
@@ -88,10 +95,38 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
             _leases[key] = lease;
             globals.Apply(request.RestoreOnExit || expiresAt is not null ? database : null, expected.Options);
         }
+        cancellationToken.ThrowIfCancellationRequested();
         var actual = await GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
         if (lease is not null && actual.Level == expected.Level && (lease.FilterUnconfirmed || MatchesFilter(actual, lease)))
             _leases[key] = lease with { Applied = actual, FilterUnconfirmed = false };
         return new(database, request.Level, actual, null);
+    }
+
+    private async Task WriteProfilerLevelAsync(MongoConnectionTarget target, string database,
+        ProfilerApplyRequest request, ProfilerState expected)
+    {
+        // A form can close after MongoDB has received the command. Keep waiting for its reply independently.
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try
+        {
+            await gateway.SetProfilerLevelAsync(target, database, request.Level, request.Options,
+                request.FilterAction, deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            // A lost acknowledgement can follow a successful write. Check before discarding restoration state.
+            using var verification = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                var actual = await gateway.GetProfilerStateAsync(target, database, verification.Token).ConfigureAwait(false);
+                if (actual.Level == expected.Level && actual.Options.SlowMs == expected.Options.SlowMs
+                    && actual.Options.SampleRate == expected.Options.SampleRate
+                    && MatchesFilter(actual.Options.FilterJson, expected.Options.FilterJson, request.FilterAction == ProfilerFilterAction.Replace))
+                    return;
+            }
+            catch (OperationCanceledException) when (verification.IsCancellationRequested) { }
+            throw new DiagnosticsException("Query.TimedOut");
+        }
     }
 
     private ProfilerState GetOriginalState((MongoConnectionTarget, string) key, ProfilerState before)
@@ -201,12 +236,13 @@ public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimePro
     private static bool MatchesLease(ProfilerState actual, ProfilerLease lease) =>
         actual.Level == lease.Applied.Level && (lease.FilterUnconfirmed || MatchesFilter(actual, lease));
 
-    private static bool MatchesFilter(ProfilerState actual, ProfilerLease lease)
+    private static bool MatchesFilter(ProfilerState actual, ProfilerLease lease) =>
+        MatchesFilter(actual.Options.FilterJson, lease.Applied.Options.FilterJson, lease.FilterUnconfirmed);
+
+    private static bool MatchesFilter(string? observed, string? applied, bool allowNormalization)
     {
-        var observed = actual.Options.FilterJson;
-        var applied = lease.Applied.Options.FilterJson;
         if (observed == applied) return true;
-        if (!lease.FilterUnconfirmed || observed is null || applied is null) return false;
+        if (!allowNormalization || observed is null || applied is null) return false;
 
         // A single scalar equality can come back as an explicit $eq expression.
         var requested = BsonTextCodec.ParseDocument(applied);

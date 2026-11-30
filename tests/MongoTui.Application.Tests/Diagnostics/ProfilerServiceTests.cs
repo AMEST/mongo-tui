@@ -70,6 +70,27 @@ public sealed class ProfilerServiceTests
         service.Leases.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Should_KeepNewerState_WhenBackgroundRefreshFinishesLate(bool failed)
+    {
+        var service = new DiagnosticsService(_gateway, TimeProvider.System);
+        var pending = new TaskCompletionSource<ProfilerState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var active = _off with { Level = ProfilingLevel.All };
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._))
+            .ReturnsNextFromSequence(Task.FromResult(active), pending.Task, Task.FromResult(_off));
+        await service.GetProfilerStateAsync(_target, "shop", CancellationToken.None);
+        var refresh = service.RefreshKnownProfilerStatesAsync(CancellationToken.None);
+        await service.GetProfilerStateAsync(_target, "shop", CancellationToken.None);
+
+        if (failed) pending.SetException(new IOException());
+        else pending.SetResult(active);
+        await refresh;
+
+        service.States(_target).Should().ContainSingle().Which.Should().Be(_off);
+    }
+
     [Fact]
     public async Task Should_AttemptEveryRestore_WhenOneDatabaseFailsDuringDisconnect()
     {
@@ -202,6 +223,35 @@ public sealed class ProfilerServiceTests
         results.Should().ContainSingle(result => result.Error == "Diagnostics.Error.Command");
         var restored = await service.GetProfilerStateAsync(_target, "shop", CancellationToken.None);
         restored.Should().Be(_off);
+        service.Leases.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Should_KeepRestoration_WhenFormClosesBeforeWriteReply()
+    {
+        var service = new DiagnosticsService(_gateway, TimeProvider.System);
+        using var form = new CancellationTokenSource();
+        var actual = _off;
+        var written = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var acknowledged = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._)).ReturnsLazily(() => actual);
+        A.CallTo(() => _gateway.SetProfilerLevelAsync(_target, "shop", ProfilingLevel.All, A<ProfilerOptions>._,
+            ProfilerFilterAction.Preserve, A<CancellationToken>._)).ReturnsLazily((MongoConnectionTarget _, string _, ProfilingLevel _,
+                ProfilerOptions options, ProfilerFilterAction _, CancellationToken token) =>
+            {
+                actual = _off with { Level = ProfilingLevel.All, Options = options };
+                written.SetResult();
+                return acknowledged.Task.WaitAsync(token);
+            });
+        var apply = service.ApplyProfilerAsync(_target, new(["shop"], ProfilingLevel.All, new() { SlowMs = 25 }, ConfirmAll: true), form.Token);
+        await written.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        form.Cancel();
+        acknowledged.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => apply);
+
+        await service.RestoreAsync(service.Leases.Single(), CancellationToken.None);
+
+        A.CallTo(() => _gateway.RestoreProfilerAsync(_target, _off, _off.Options, true, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
         service.Leases.Should().BeEmpty();
     }
 

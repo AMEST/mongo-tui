@@ -9,7 +9,32 @@ public sealed class ServerProfilerMonitor(DiagnosticsService diagnostics, Diagno
 {
     private readonly Guid _processId = Guid.NewGuid();
     private readonly Dictionary<ProfilerLease, DateTimeOffset> _watermarks = new();
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(RestoreExpiredAsync(stoppingToken), RefreshAndMirrorAsync(stoppingToken));
+
+    private async Task RestoreExpiredAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+            {
+                var now = clock.GetUtcNow();
+                foreach (var lease in diagnostics.Leases.Where(lease => lease.ExpiresAt <= now))
+                {
+                    stoppingToken.ThrowIfCancellationRequested();
+                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                    deadline.CancelAfter(TimeSpan.FromSeconds(5));
+                    try { await diagnostics.RestoreAsync(lease, deadline.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
+                    catch (Exception) { }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+    }
+
+    private async Task RefreshAndMirrorAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         try
@@ -29,7 +54,7 @@ public sealed class ServerProfilerMonitor(DiagnosticsService diagnostics, Diagno
     }
     private async Task PollAsync(ProfilerLease lease, CancellationToken cancellationToken)
     {
-        if (lease.ExpiresAt <= clock.GetUtcNow()) { await diagnostics.RestoreAsync(lease, cancellationToken).ConfigureAwait(false); return; }
+        if (lease.ExpiresAt <= clock.GetUtcNow()) return;
         if (!settings.Current.MirrorServerSlowToApplicationLog || lease.Target.ConnectionId is not { } id) return;
         var since = _watermarks.GetValueOrDefault(lease, clock.GetUtcNow().AddSeconds(-2));
         var filter = new MongoTui.Domain.Diagnostics.ProfilerReadFilter(since, SlowThresholdMs: settings.Current.SlowThresholdMs);

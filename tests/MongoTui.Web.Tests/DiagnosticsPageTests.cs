@@ -170,6 +170,32 @@ public sealed class DiagnosticsPageTests
         await renderer.CloseAsync();
     }
 
+    [Fact]
+    public async Task Should_HidePreviousMetrics_WhenSelectedConnectionFailsToRefresh()
+    {
+        await using var fixture = new WorkspaceFixture();
+        var first = await fixture.Catalog.ConnectAsync(fixture.Profile, CancellationToken.None);
+        var other = await ConnectOtherAsync(fixture);
+        var tab = fixture.Workspace.Open(first.Profile.Id, "demo", null);
+        var gateway = ProfilerGateway();
+        var row = new ProfilerEntry { Timestamp = DateTimeOffset.UtcNow, Database = "demo", Collection = "firstOnly",
+            Operation = QueryOperationKind.Find, Duration = TimeSpan.FromMilliseconds(300) };
+        A.CallTo(() => gateway.ReadProfilerAsync(first.Target, "demo", A<ProfilerReadFilter>._, A<int>._, A<CancellationToken>._))
+            .Returns(new[] { row });
+        A.CallTo(() => gateway.ReadProfilerAsync(other.Target, "demo", A<ProfilerReadFilter>._, A<int>._, A<CancellationToken>._))
+            .ThrowsAsync(new IOException());
+        using var services = Services(fixture, gateway);
+        await using var renderer = new ComponentTestRenderer(services);
+        await renderer.MountAsync<DiagnosticsPage>(new() { [nameof(DiagnosticsPage.CurrentTab)] = tab });
+        await renderer.ChangeAsync("#diagnostics-source", "ServerProfiler");
+        await renderer.ClickAsync("#diagnostics-refresh");
+        (await renderer.TextAsync()).Should().Contain("firstOnly");
+
+        await renderer.ChangeAsync("#diagnostics-connection", other.Profile.Id.ToString());
+
+        (await renderer.TextAsync()).Should().Contain(fixture.Text["Diagnostics.Error.Command"]).And.NotContain("firstOnly");
+    }
+
     private static async Task<WebConnection> ConnectOtherAsync(WorkspaceFixture fixture)
     {
         var profile = ConnectionProfile.Create(ConnectionId.New(), "Other", "mongodb://localhost:27018");
