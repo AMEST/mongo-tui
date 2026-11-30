@@ -10,42 +10,54 @@ namespace MongoTui.Application.Services;
 
 public sealed class DiagnosticsService(IMongoDiagnosticsGateway gateway, TimeProvider clock)
 {
+    // Each read has its own identity, even when two replies contain identical profiler settings.
+    private sealed class StateEntry(ProfilerState state)
+    {
+        public ProfilerState State { get; } = state;
+    }
+
     private readonly Dictionary<MongoConnectionTarget, ProfilerGlobalSettings> _globalSettings = new();
     private readonly SemaphoreSlim _changes = new(1, 1);
     private readonly ConcurrentDictionary<(MongoConnectionTarget, string), ProfilerLease> _leases = new();
-    private readonly ConcurrentDictionary<(MongoConnectionTarget, string), ProfilerState> _states = new();
+    private readonly ConcurrentDictionary<(MongoConnectionTarget, string), StateEntry> _states = new();
     public IReadOnlyList<ProfilerState> States(MongoConnectionTarget target) =>
-        _states.Where(pair => pair.Key.Item1 == target).Select(pair => pair.Value).ToArray();
+        _states.Where(pair => pair.Key.Item1 == target).Select(pair => pair.Value.State).ToArray();
     public IReadOnlyList<ProfilerLease> Leases => _leases.Values.ToArray();
     public async Task RefreshKnownProfilerStatesAsync(CancellationToken cancellationToken)
     {
-        foreach (var (target, database) in _states.Keys)
-            await RefreshProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
+        foreach (var (key, previous) in _states)
+            await RefreshProfilerStateAsync(key.Item1, key.Item2, previous, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task RefreshProfilerStateAsync(MongoConnectionTarget target, string database, CancellationToken cancellationToken)
+    public Task RefreshProfilerStateAsync(MongoConnectionTarget target, string database, CancellationToken cancellationToken)
+    {
+        _states.TryGetValue((target, database), out var previous);
+        return RefreshProfilerStateAsync(target, database, previous, cancellationToken);
+    }
+
+    private async Task RefreshProfilerStateAsync(MongoConnectionTarget target, string database, StateEntry? previous,
+        CancellationToken cancellationToken)
     {
         var key = (target, database);
-        _states.TryGetValue(key, out var previous);
         try
         {
             var state = await gateway.GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
-            if (previous is null) _states.TryAdd(key, state);
-            else _states.TryUpdate(key, state, previous);
+            if (previous is null) _states.TryAdd(key, new(state));
+            else _states.TryUpdate(key, new(state), previous);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
         {
             if (previous is not null)
-                _states.TryUpdate(key, previous with { IsAvailable = false,
-                    ErrorCode = exception is DiagnosticsException diagnostic ? diagnostic.Key : "Diagnostics.Error.Command" }, previous);
+                _states.TryUpdate(key, new(previous.State with { IsAvailable = false,
+                    ErrorCode = exception is DiagnosticsException diagnostic ? diagnostic.Key : "Diagnostics.Error.Command" }), previous);
         }
     }
 
     public async Task<ProfilerState> GetProfilerStateAsync(MongoConnectionTarget target, string database, CancellationToken cancellationToken)
     {
         var state = await gateway.GetProfilerStateAsync(target, database, cancellationToken).ConfigureAwait(false);
-        _states[(target, database)] = state;
+        _states[(target, database)] = new(state);
         return state;
     }
 

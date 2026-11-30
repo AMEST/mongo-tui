@@ -71,13 +71,15 @@ public sealed class ProfilerServiceTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Should_KeepNewerState_WhenBackgroundRefreshFinishesLate(bool failed)
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task Should_KeepNewerState_WhenBackgroundRefreshFinishesLate(bool failed, bool sameSettings)
     {
         var service = new DiagnosticsService(_gateway, TimeProvider.System);
         var pending = new TaskCompletionSource<ProfilerState>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var active = _off with { Level = ProfilingLevel.All };
+        var active = sameSettings ? _off : _off with { Level = ProfilingLevel.All };
         A.CallTo(() => _gateway.GetProfilerStateAsync(_target, "shop", A<CancellationToken>._))
             .ReturnsNextFromSequence(Task.FromResult(active), pending.Task, Task.FromResult(_off));
         await service.GetProfilerStateAsync(_target, "shop", CancellationToken.None);
@@ -85,7 +87,7 @@ public sealed class ProfilerServiceTests
         await service.GetProfilerStateAsync(_target, "shop", CancellationToken.None);
 
         if (failed) pending.SetException(new IOException());
-        else pending.SetResult(active);
+        else pending.SetResult(_off with { Level = ProfilingLevel.Slow });
         await refresh;
 
         service.States(_target).Should().ContainSingle().Which.Should().Be(_off);
