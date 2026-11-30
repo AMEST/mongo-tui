@@ -14,7 +14,11 @@ internal sealed class QueryTabPane
 {
     private readonly QueryTabsView _owner;
     private readonly ResultTextView _result;
-    private readonly Label _context = new() { X = 1, Y = 0, Width = Dim.Fill(1), Height = 1 };
+    private readonly Label _context = new()
+    {
+        X = 1, Y = 0, Width = Dim.Fill(1), Height = 1,
+        HotKeySpecifier = new('\uFFFF'),
+    };
     private readonly FrameView _editorFrame;
     private readonly FrameView _resultFrame;
     private readonly CancellationTokenSource _lifetime = new();
