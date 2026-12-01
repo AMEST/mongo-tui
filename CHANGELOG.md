@@ -2,9 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+## v0.11.0
 
 ### Fixed
+
+- Include diagnostic details in fatal startup logs and show the log directory when Web startup fails.
 
 - Prefill Web diagnostics and profiler scope from the active query tab's connection and database.
 
@@ -15,6 +17,8 @@ All notable changes to this project are documented in this file.
 - Fix Explain for generated queries with comments and `.toArray()`; allow editing and running the query directly in TUI/Web Explain dialogs.
 
 ### Added
+
+- Bundle MongoDB Shell in the Windows release archive.
 
 - Diagnostics in TUI/Web: bounded client metrics, percentile/histogram views, optional SQLite history,
   database/server health, safe profiler reads, profiling controls with confirmation and best-effort restoration.

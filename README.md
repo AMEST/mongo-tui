@@ -31,7 +31,7 @@ with English and Russian interfaces.
   Each TUI tab shows its connection name and database above the query editor.
   History lets you choose a saved connection, inspect query details and reopen a query without running it.
   Open and save query files on disk, with a native file picker and a list of the ten most recently used files.
-- Table, Tree and JSON result views; document editing as Canonical Extended JSON with BSON type checks.
+- Table, Tree, JSON and live Raw result views; document editing as Canonical Extended JSON with BSON type checks.
   After a document is inserted, saved or deleted, TUI reloads the last verified read without changing the editor draft.
 - Collection import and export in JSON.
 - AI query assistance and translation through an OpenAI-compatible API.
@@ -90,7 +90,7 @@ Connections and settings are shared with TUI. Features include database and coll
 JavaScript queries, Table/Tree/JSON/Raw results, document editing, indexes, history, query files,
 application logs, JSON import/export and AI assistance. [Details](docs/web-interface.md).
 
-Browse mode reads 50 documents per page through the driver; Script mode uses installed `mongosh`.
+Browse mode reads 50 documents per page through the driver; Script mode uses `mongosh`.
 The explorer also supports MongoDB user management, and Web history can open a query in a new tab.
 Web transfers are capped at 32 MiB and exports at 10,000 documents. The server is intended for
 local access; keep it on loopback without a reverse proxy or port forwarding.
@@ -112,7 +112,9 @@ The query timeout is shared by TUI and web. Configure it under **Settings → Qu
 Switch to **Raw (stdout/stderr)** at any point to see output from the current script run.
 The log updates as `mongosh` writes and remains available after an error. Returned values use
 Extended JSON where possible. Raw displays the shell rendering for values that cannot be
-serialized. To save the full transcript, choose **Save output…** in the TUI result context
+serialized. For long logs, Raw shows up to the last 65,536 UTF-16 code units.
+**Copy all** in TUI copies this preview. If a large shell error shows only an exit code, open the transcript for details.
+To save the full transcript, choose **Save output…** in the TUI result context
 menu or use the download button in Web Script mode.
 A returned find or aggregation cursor shows one shell display batch. Use `.toArray()` to return all remaining documents.
 
@@ -139,6 +141,8 @@ opens an empty tab bound to that database; on a collection it opens the same tab
 | `Ctrl+Space` | Autocomplete in the editor; context menu in the tree |
 | `Ctrl+H` | Query history |
 | `F2` / `F3` | Export / import |
+| `F8` / `Ctrl+Shift+Enter` | Explain the selected expression or current query |
+| `Ctrl+F8` | Unlock secrets |
 | `F9` | Refresh |
 | `Tab` / `Shift+Tab` | Move between the tree, editor and results |
 | `F10` | Focus the menu bar |
@@ -207,7 +211,7 @@ Choose the logging level in Settings → Logging in TUI or Web. The preference i
 
 [Build, run and test](docs/requirements.md#build-from-source) ·
 [Publish a build](docs/requirements.md#publish-a-build) ·
-[Project conventions](AGENTS.md) · [Release preparation](docs/releasing.md) · [Changelog](CHANGELOG.md).
+[Project conventions](AGENTS.md) · [Release workflow](.github/workflows/release.yml) · [Changelog](CHANGELOG.md).
 
 ## Authors
 
