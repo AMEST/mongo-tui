@@ -441,6 +441,7 @@ SRV/TXT-записи DNS должны разрешаться локально.</
   <data name="Index.DeleteHint" xml:space="preserve"><value>Удалить индекс «{0}»?</value></data>
   <data name="Index.UniqueBadge" xml:space="preserve"><value>уникальный</value></data>
   <data name="Common.Refresh" xml:space="preserve"><value>Обновить</value></data>
+  <data name="Query.ResultFormatError" xml:space="preserve"><value>Скрипт выполнен. Результат не удалось прочитать как BSON. Вывод доступен в режиме Raw.</value></data>
   <data name="Query.Failed" xml:space="preserve"><value>Ошибка выполнения запроса: {0}</value></data>
   <data name="TextEditing.SelectAll" xml:space="preserve"><value>Выделить всё</value></data>
   <data name="TextEditing.Clear" xml:space="preserve"><value>Очистить текст</value></data>

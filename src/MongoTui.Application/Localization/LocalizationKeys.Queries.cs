@@ -120,6 +120,7 @@ public static partial class LocalizationKeys
         public const string EmptyHint = "Query.EmptyHint";
         public const string ExportResults = "Query.ExportResults";
         public const string Failed = "Query.Failed";
+        public const string ResultFormatError = "Query.ResultFormatError";
         public const string Filter = "Query.Filter";
         public const string New = "Query.New";
         public const string Page = "Query.Page";

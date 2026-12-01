@@ -14,6 +14,7 @@ public sealed class ScriptOutput : IAsyncDisposable
     private readonly Queue<string> _preview = new();
     private FileStream? _file;
     private long _length;
+    private long _lineBreaks;
     private int _previewLength;
     private int _firstOffset;
     private bool _disposed, _lastWasError;
@@ -21,7 +22,9 @@ public sealed class ScriptOutput : IAsyncDisposable
 
     public long Length => Interlocked.Read(ref _length);
 
-    public (string Text, bool HasEarlierOutput) ReadPreview()
+    public (string Text, bool HasEarlierOutput) ReadPreview() => ReadPreview(out _);
+
+    public (string Text, bool HasEarlierOutput) ReadPreview(out long firstLine)
     {
         lock (_preview)
         {
@@ -32,7 +35,9 @@ public sealed class ScriptOutput : IAsyncDisposable
                 builder.Append(chunk.AsSpan(offset));
                 offset = 0;
             }
-            return (builder.ToString(), _previewLength < _length);
+            var text = builder.ToString();
+            firstLine = _lineBreaks - text.AsSpan().Count('\n');
+            return (text, _previewLength < _length);
         }
     }
 
@@ -117,6 +122,7 @@ public sealed class ScriptOutput : IAsyncDisposable
         lock (_preview)
         {
             Interlocked.Add(ref _length, text.Length);
+            _lineBreaks += text.AsSpan().Count('\n');
             var start = Math.Max(0, text.Length - PreviewCharacters);
             if (start > 0)
             {

@@ -49,6 +49,23 @@ public sealed class MongoShellSessionTests
         output.ReadPreview().Text.Should().Be(stdout + "[stderr] " + stderr);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(ScriptOutput.PreviewCharacters)]
+    public async Task ShouldThrow_ResultFormatError_WhenArrayContainsInvalidObjectId(int padding)
+    {
+        var stdout = $$"""[{"ok":"{{new string('x', padding)}}"},{"$oid":"custom"}]""";
+        var session = CreateSession(new ProcessResult(0, stdout, string.Empty), framed: true);
+        await using var output = new ScriptOutput();
+
+        await Assert.ThrowsAsync<QueryResultFormatException>(() =>
+            session.EvaluateAsync("script", null, output, CancellationToken.None));
+
+        await using var stream = await output.OpenReadAsync(CancellationToken.None);
+        using var reader = new StreamReader(stream);
+        (await reader.ReadToEndAsync()).Should().Be(stdout);
+    }
+
     [Fact]
     public async Task Should_ParseDocuments_When_MongoshReturnsJsonArray()
     {

@@ -287,6 +287,7 @@
   <data name="WebAuth.SignOut" xml:space="preserve"><value>Sign out</value></data>
   <data name="WebAuth.StartupLink" xml:space="preserve"><value>Sign-in link: {0}</value></data>
   <data name="WebAuth.StartupHint" xml:space="preserve"><value>The link is single-use and expires in 15 minutes. With master-password protection, you can also sign in at the regular Web address.</value></data>
+  <data name="Query.ResultFormatError" xml:space="preserve"><value>The script completed. Its result could not be read as BSON. Open Raw to see the output.</value></data>
   <data name="Query.Failed" xml:space="preserve"><value>Query execution failed: {0}</value></data>
   <data name="Nav.files" xml:space="preserve"><value>Files</value></data>
   <data name="Menu.Query.OpenFile" xml:space="preserve"><value>Open query file</value></data>

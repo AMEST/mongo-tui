@@ -61,23 +61,24 @@ public sealed class DefaultProcessRunnerTests
     {
         var runner = new DefaultProcessRunner();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var warning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var chunks = new ConcurrentQueue<ProcessOutput>();
         var request = OperatingSystem.IsWindows()
-            ? new ProcessRequest("cmd.exe", ["/d", "/c", "echo first & ping -n 3 127.0.0.1 > nul & echo warning 1>&2 & echo last"])
-            : new ProcessRequest("/bin/sh", ["-c", "printf 'first'; sleep 2; printf 'warning' >&2; printf 'last  \\n\\n'"]);
+            ? new ProcessRequest("cmd.exe", ["/d", "/c", "echo first & echo warning 1>&2 & ping -n 3 127.0.0.1 > nul & echo last"])
+            : new ProcessRequest("/bin/sh", ["-c", "printf 'first'; printf 'warning' >&2; sleep 2; printf 'last  \\n\\n'"]);
         request = request with
         {
             OnOutput = chunk =>
             {
                 chunks.Enqueue(chunk);
-                if (!chunk.IsStandardError) first.TrySetResult();
+                (chunk.IsStandardError ? warning : first).TrySetResult();
                 return ValueTask.CompletedTask;
             },
         };
 
         var pending = runner.RunAsync(request, timeout.Token);
-        await first.Task.WaitAsync(timeout.Token);
+        await Task.WhenAll(first.Task, warning.Task).WaitAsync(timeout.Token);
 
         pending.IsCompleted.Should().BeFalse();
         if (cancel)

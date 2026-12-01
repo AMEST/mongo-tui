@@ -137,6 +137,15 @@ public sealed class QueryWorkspace(
             }
             finally { limiter.Exit(); }
         }
+        catch (QueryResultFormatException)
+        {
+            tab.Result = null;
+            tab.EditableCollection = null;
+            tab.HasNext = false;
+            tab.Page = 0;
+            _resultRequests.Remove(tab.Id);
+            tab.Error = text[LocalizationKeys.Query.ResultFormatError];
+        }
         catch (QueryTimeoutException exception) { tab.Error = text.Format(LocalizationKeys.Query.TimedOut, exception.Timeout.TotalSeconds); }
         catch (OperationCanceledException) { tab.Error = text[LocalizationKeys.Query.Cancelled]; }
         catch (Exception exception)

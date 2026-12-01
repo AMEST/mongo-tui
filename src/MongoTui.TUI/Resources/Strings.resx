@@ -441,6 +441,7 @@ SRV/TXT DNS records must resolve locally.</value>
   <data name="Index.DeleteHint" xml:space="preserve"><value>Delete index “{0}”?</value></data>
   <data name="Index.UniqueBadge" xml:space="preserve"><value>unique</value></data>
   <data name="Common.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Query.ResultFormatError" xml:space="preserve"><value>The script completed. Its result could not be read as BSON. Open Raw to see the output.</value></data>
   <data name="Query.Failed" xml:space="preserve"><value>Query execution failed: {0}</value></data>
   <data name="TextEditing.SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="TextEditing.Clear" xml:space="preserve"><value>Clear all text</value></data>

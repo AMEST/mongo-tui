@@ -129,11 +129,12 @@ internal sealed class QueryTabPane
         _shownOutput = output;
         _shownLength = length;
         _showingRaw = true;
-        var (text, hasEarlierOutput) = output?.ReadPreview() ?? (string.Empty, false);
+        long firstLine = 0;
+        var (text, hasEarlierOutput) = output?.ReadPreview(out firstLine) ?? (string.Empty, false);
         var title = _localizer.Get(LocalizationKeys.Query.Result);
         _resultFrame.Title = hasEarlierOutput ? $"{title} · {_localizer.Get(LocalizationKeys.Result.OutputPreview)}" : title;
         if (text.Length == 0) text = Model.Result.Error ?? string.Empty;
-        _result.ShowOutput(text, reset);
+        _result.ShowOutput(text, reset, firstLine);
     }
 
     public void FocusResult() => _result.SetFocus();

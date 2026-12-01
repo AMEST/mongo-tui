@@ -3,6 +3,7 @@ using MongoDB.Bson;
 using MongoTui.Application.Abstractions.Process;
 using MongoTui.Application.Models;
 using MongoTui.Application.Services;
+using MongoTui.Domain.Exceptions;
 
 namespace MongoTui.Infrastructure.Mongo.Cli;
 
@@ -85,8 +86,7 @@ internal sealed class ShellResultCapture(ScriptOutput? transcript, string marker
         catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidOperationException
             or OverflowException or BsonSerializationException or JsonException)
         {
-            // The transcript remains readable even when a value cannot be decoded into BSON.
-            return [];
+            throw new QueryResultFormatException(exception);
         }
     }
 
@@ -97,7 +97,7 @@ internal sealed class ShellResultCapture(ScriptOutput? transcript, string marker
         var values = JsonSerializer.DeserializeAsyncEnumerable<JsonElement>(stream, topLevelValues: !_array, options, cancellationToken);
         await foreach (var element in values.ConfigureAwait(false))
         {
-            if (!_array && documents.Count != 0) return [];
+            if (!_array && documents.Count != 0) throw new FormatException("Expected a single result value.");
             var text = element.GetRawText();
             if (_array) documents.Add(AsArrayItem(BsonTextCodec.ParseValue(text)));
             else documents.AddRange(ParseDocuments(text));

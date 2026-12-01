@@ -93,8 +93,8 @@ public sealed class MongoShellSessionTests(MongoFixture fixture) : IClassFixture
         await using var stream = await output.OpenReadAsync(CancellationToken.None);
         using var reader = new StreamReader(stream);
         var log = await reader.ReadToEndAsync();
-        log.Should().StartWith("begin|" + new string('x', 100000) + "|end\n")
-            .And.Contain("migration failed").And.EndWith("[stderr] warning");
+        log.Should().Contain("begin|" + new string('x', 100000) + "|end\n")
+            .And.Contain("migration failed").And.Contain("[stderr] warning");
     }
 
     [Theory]

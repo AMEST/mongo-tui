@@ -152,7 +152,11 @@ public sealed class QueryTabViewModel : ObservableObject
             }
             catch (Exception exception) { failure = exception; }
         }
-        if (failure is DomainException)
+        if (failure is QueryResultFormatException)
+        {
+            Result.LoadError(_localizer.Get(LocalizationKeys.Query.ResultFormatError));
+        }
+        else if (failure is DomainException)
         {
             Log.Warning("Query tab {TabId}: execution failed ({ExceptionType})", Id, failure.GetType().Name);
             Result.LoadError(failure is QueryTimeoutException timeout
