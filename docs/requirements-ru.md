@@ -315,8 +315,8 @@ dotnet publish src/MongoTui.TUI/MongoTui.TUI.csproj -c Release -r linux-x64 --se
 или `.\mongo-tui.exe` на Windows. Runtime включён; внешние инструменты MongoDB и системные
 библиотеки Linux всё равно нужно установить. Веб-ресурсы встроены; отдельный каталог `wwwroot`
 не нужен. В результат входят `LICENSE` и `THIRD-PARTY-LICENSES.md`.
-Только релизная сборка для Windows скачивает актуальный `mongosh` из официального манифеста
-MongoDB и кладёт его вместе с лицензиями в `thirdparty`; локальный `dotnet publish` этого не делает.
+Только релизная сборка для Windows скачивает ZIP закреплённой версии `mongosh` с сайта MongoDB,
+проверяет SHA-256 и кладёт его вместе с лицензиями в `thirdparty`; локальный `dotnet publish` этого не делает.
 
 Для framework-dependent сборки укажите нужный RID и установите обе среды — .NET 10 и
 ASP.NET Core 10 — на целевой машине:

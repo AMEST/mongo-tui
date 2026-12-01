@@ -63,23 +63,20 @@ jobs:
         python - <<'PY'
         import hashlib
         import io
-        import json
         import pathlib
         import urllib.request
         import zipfile
 
-        with urllib.request.urlopen("https://downloads.mongodb.com/compass/mongosh.json", timeout=60) as response:
-            manifest = json.load(response)
-
-        latest = manifest["versions"][0]
-        download = next(item for item in latest["downloads"] if item["distro"] == "win32" and item["arch"] == "x86_64")
-        archive = download["archive"]
-        with urllib.request.urlopen(archive["url"], timeout=300) as response:
+        version = "2.14.3"
+        # SHA-256 published for the Windows x64 ZIP in mongodb-js/mongosh's GitHub release.
+        expected = "f45e7dd80269c436300e6c8501c13a3f482d8dca47dc2c363c083c939120bcf0"
+        url = f"https://downloads.mongodb.com/compass/mongosh-{version}-win32-x64.zip"
+        with urllib.request.urlopen(url, timeout=300) as response:
             data = response.read()
 
         checksum = hashlib.sha256(data).hexdigest()
-        if checksum != archive["sha256"]:
-            raise SystemExit(f"mongosh checksum mismatch: {checksum}")
+        if checksum != expected:
+            raise SystemExit(f"mongosh {version} checksum mismatch: expected {expected}, got {checksum}")
 
         target = pathlib.Path("publish/${{ matrix.artifact_name }}/thirdparty")
         target.mkdir(parents=True, exist_ok=True)
@@ -87,7 +84,7 @@ jobs:
             for item in bundle.infolist():
                 if not item.is_dir():
                     (target / pathlib.PurePosixPath(item.filename).name).write_bytes(bundle.read(item))
-        print(f"Bundled mongosh {latest['version']} into {target}")
+        print(f"Bundled mongosh {version} into {target}")
         PY
 
     - name: Package archive

@@ -317,7 +317,7 @@ Distribute the **whole output directory**. Run `./mongo-tui` on macOS/Linux or
 `.\mongo-tui.exe` on Windows from that directory. The runtime is included; external MongoDB
 tools and Linux system libraries still need to be installed. Web assets are embedded; no separate
 `wwwroot` directory is needed. The output includes `LICENSE` and `THIRD-PARTY-LICENSES.md`.
-Only the Windows release job downloads the latest `mongosh` from MongoDB's official manifest
+Only the Windows release job downloads the pinned `mongosh` ZIP from MongoDB, verifies its SHA-256,
 and adds it with its notices to `thirdparty`; a local `dotnet publish` does not.
 
 For a framework-dependent build, use the matching RID and install both the .NET 10 and

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## v0.11.1
+
+### Fixed
+
+- Fix Windows release packaging by pinning the mongosh 2.14.3 archive and verifying its published SHA-256 checksum.
+
 ## v0.11.0
 
 ### Fixed
