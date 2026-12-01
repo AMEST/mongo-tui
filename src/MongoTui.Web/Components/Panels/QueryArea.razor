@@ -1,4 +1,7 @@
 @implements IDisposable
+@using System.Security.Claims
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider Authentication
+@inject QueryOutputDownloads Downloads
 @inject QueryWorkspace Workspace
 @inject ConnectionCatalog Catalog
 @inject AutocompleteService Autocomplete
@@ -165,9 +168,9 @@
         if (Workspace.Selected is not { } tab || !CanExport(tab)) return;
         if (tab.View == ResultViewMode.Raw && tab.Output is { } output)
         {
-            await using var source = await output.OpenReadAsync(CancellationToken.None);
-            using var reference = new DotNetStreamReference(source, leaveOpen: true);
-            await JS.InvokeVoidAsync(JavaScriptCalls.DownloadStream, "query-results.txt", reference);
+            var user = (await Authentication.GetAuthenticationStateAsync()).User;
+            if (user.FindFirstValue(ClaimTypes.NameIdentifier) is { } session)
+                await JS.InvokeVoidAsync(JavaScriptCalls.DownloadOutput, Downloads.Issue(session, output));
         }
         else if (tab.Result is { } result)
             await JS.InvokeVoidAsync(JavaScriptCalls.DownloadText, "query-results.json", BsonTextCodec.Format(result.Documents));

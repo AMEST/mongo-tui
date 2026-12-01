@@ -24,11 +24,15 @@ public sealed class MongoShellSessionTests
         var session = CreateSession(new ProcessResult(0, stdout, string.Empty), captured);
         await using var output = new ScriptOutput();
 
-        await session.EvaluateAsync(script, "app", output, CancellationToken.None);
+        var result = await session.EvaluateAsync(script, "app", output, CancellationToken.None);
 
         output.ReadPreview().Text.Should().Be(stdout);
-        captured.Should().ContainSingle().Subject.Arguments.Should().Equal(
-            "mongodb://127.0.0.1:27017", "--quiet", "--norc", "--json=canonical", "--eval", "db = db.getSiblingDB(\"app\")", "--eval", script);
+        result.Documents.Should().BeEmpty();
+        var request = captured.Should().ContainSingle().Subject;
+        request.Arguments.Should().Equal(
+            "mongodb://127.0.0.1:27017", "--quiet", "--norc", "--json=canonical", "--exposeAsyncRewriter",
+            "--eval", "db = db.getSiblingDB(\"app\")", "--eval", ShellScript.Evaluate);
+        request.Environment.Should().Contain(ShellScript.ScriptVariable, script);
     }
 
     [Fact]
@@ -48,7 +52,7 @@ public sealed class MongoShellSessionTests
     [Fact]
     public async Task Should_ParseDocuments_When_MongoshReturnsJsonArray()
     {
-        var session = CreateSession(new ProcessResult(0, "[ { \"a\": 1 }, { \"a\": 2 } ]", string.Empty));
+        var session = CreateSession(new ProcessResult(0, "[ { \"a\": 1 }, { \"a\": 2 } ]", string.Empty), framed: true);
 
         var result = await session.EvaluateAsync("db.items.find().toArray()", null, CancellationToken.None);
 
@@ -58,7 +62,7 @@ public sealed class MongoShellSessionTests
     [Fact]
     public async Task Should_WrapNonJsonOutput_When_MongoshPrintsScalar()
     {
-        var session = CreateSession(new ProcessResult(0, "42", string.Empty));
+        var session = CreateSession(new ProcessResult(0, "42", string.Empty), framed: true);
 
         var result = await session.EvaluateAsync("1 + 1", null, CancellationToken.None);
 
@@ -74,7 +78,7 @@ public sealed class MongoShellSessionTests
     [InlineData("{ \"$numberDecimal\": \"1234567890.123456789\" }", "1234567890.123456789")]
     public async Task Should_UnwrapScalar_WhenMongoshReturnsCanonicalNumber(string stdout, string expected)
     {
-        var session = CreateSession(new ProcessResult(0, stdout, string.Empty));
+        var session = CreateSession(new ProcessResult(0, stdout, string.Empty), framed: true);
 
         var result = await session.EvaluateAsync("db.items.countDocuments()", null, CancellationToken.None);
 
@@ -88,7 +92,7 @@ public sealed class MongoShellSessionTests
     {
         const string json = "{ \"_id\": { \"$oid\": \"507f1f77bcf86cd799439011\" }, \"count\": { \"$numberLong\": \"9007199254740993\" } }";
         var stdout = array ? $"[{json}]" : json;
-        var session = CreateSession(new ProcessResult(0, stdout, string.Empty));
+        var session = CreateSession(new ProcessResult(0, stdout, string.Empty), framed: true);
 
         var result = await session.EvaluateAsync("db.items.findOne()", null, CancellationToken.None);
 
@@ -123,9 +127,9 @@ public sealed class MongoShellSessionTests
     }
 
     [Fact]
-    public async Task Should_PassScriptVerbatim_When_Evaluated()
+    public async Task Should_ForwardShellCommand_WhenItUsesShellSyntax()
     {
-        const string script = "db.getSiblingDB(\"nominations\").getCollection(\"Templates\").find({}).limit(50).toArray()";
+        const string script = "show collections";
         var captured = new List<ProcessRequest>();
         var session = CreateSession(new ProcessResult(0, "[]", string.Empty), captured);
 
@@ -134,7 +138,8 @@ public sealed class MongoShellSessionTests
         var request = captured.Should().ContainSingle().Subject;
         request.FileName.Should().Contain("mongosh");
         request.Arguments.Should().Equal(
-            "mongodb://127.0.0.1:27017", "--quiet", "--norc", "--json=canonical", "--eval", script);
+            "mongodb://127.0.0.1:27017", "--quiet", "--norc", "--json=canonical",
+            "--eval", ShellScript.StartResult, "--eval", script);
     }
 
     [Theory]
@@ -149,22 +154,26 @@ public sealed class MongoShellSessionTests
         await session.EvaluateAsync(script, database, CancellationToken.None);
 
         captured.Should().ContainSingle().Subject.Arguments.Should().Equal(
-            "mongodb://127.0.0.1:27017", "--quiet", "--norc", "--json=canonical", "--eval", selection, "--eval", script);
+            "mongodb://127.0.0.1:27017", "--quiet", "--norc", "--json=canonical", "--exposeAsyncRewriter",
+            "--eval", selection, "--eval", ShellScript.Evaluate);
     }
 
-    private static MongoShellSession CreateSession(ProcessResult result, List<ProcessRequest>? captured = null)
+    private static MongoShellSession CreateSession(ProcessResult result, List<ProcessRequest>? captured = null, bool framed = false)
     {
         var runner = A.Fake<IProcessRunner>();
         A.CallTo(() => runner.RunAsync(A<ProcessRequest>._, A<CancellationToken>._))
             .ReturnsLazily(async (ProcessRequest request, CancellationToken _) =>
             {
                 captured?.Add(request);
+                var response = framed
+                    ? result with { StandardOutput = $"{request.Environment![ShellScript.MarkerVariable]}{result.StandardOutput}\u001e" }
+                    : result;
                 if (request.OnOutput is { } onOutput)
                 {
-                    await onOutput(new(result.StandardOutput, false));
-                    await onOutput(new(result.StandardError, true));
+                    await onOutput(new(response.StandardOutput, false));
+                    await onOutput(new(response.StandardError, true));
                 }
-                return result;
+                return response;
             });
 
         var tools = new MongoToolsLocator(new MongoToolsOptions());

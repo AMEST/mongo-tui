@@ -79,7 +79,9 @@ call the API directly. Do not expose this server through a proxy or port forward
   Cancelling a write does not undo changes already accepted by MongoDB.
 - Switch to **Raw (stdout/stderr)** while a script is running or after it finishes. The log
   updates as output arrives. For large logs the pane shows the latest output and downloading
-  saves the full transcript as `.txt`. The shell formats returned values as Extended JSON.
+  saves the full transcript as `.txt`. Returned values use Extended JSON where possible.
+  Raw displays the shell rendering for values that cannot be serialized.
+  A returned find or aggregation cursor shows one shell display batch. Use `.toArray()` to return all remaining documents.
 - **Settings → Queries** configures the query timeout shared with the TUI (default: 30 seconds).
   Set it to `0` to disable the timeout. The value is stored as `query.timeoutSeconds` in SQLite
   and is read for each new query. Running queries retain the value they started with.

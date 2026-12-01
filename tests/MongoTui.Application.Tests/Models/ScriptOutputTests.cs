@@ -34,6 +34,7 @@ public sealed class ScriptOutputTests
         await output.AppendAsync(new(last, false));
 
         await using var stream = await output.OpenReadAsync(CancellationToken.None);
+        await output.DisposeAsync();
         using var reader = new StreamReader(stream);
         var transcript = await reader.ReadToEndAsync();
 

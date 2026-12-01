@@ -9,7 +9,7 @@ using MongoTui.Domain.Queries;
 namespace MongoTui.Infrastructure.Mongo.Cli;
 
 /// <summary>
-/// Evaluates scripts verbatim with <c>mongosh --eval</c> and streams both output pipes.
+/// Evaluates scripts once in <c>mongosh</c> and streams both output pipes.
 /// </summary>
 public sealed class MongoShellSession : IMongoShellSession
 {
@@ -35,8 +35,11 @@ public sealed class MongoShellSession : IMongoShellSession
     {
         _logger.LogDebug("mongosh: evaluating script ({ScriptLength} chars)", script.Length);
 
-        await using var capture = new ShellResultCapture(output);
-        var result = await _runner.RunAsync(CreateRequest(script, database, capture), cancellationToken).ConfigureAwait(false);
+        var marker = $"\u001e{Guid.NewGuid():N}\u001f";
+        var isShellCommand = ShellScript.IsShellCommand(script);
+        await using var capture = new ShellResultCapture(output, marker);
+        var result = await _runner.RunAsync(CreateRequest(script, database, isShellCommand, capture), cancellationToken).ConfigureAwait(false);
+        await capture.CompleteAsync(isShellCommand).ConfigureAwait(false);
 
         _logger.LogDebug(
             "mongosh: exit={ExitCode}, captured stdout={StdoutChars} chars, captured stderr={StderrChars} chars",
@@ -54,19 +57,26 @@ public sealed class MongoShellSession : IMongoShellSession
             _logger.LogWarning("Captured {StderrChars} characters from mongosh stderr", result.StandardError.Length);
         }
 
-        return new QueryResult { Kind = QueryResultKind.Scalar, Documents = await capture.ReadDocumentsAsync(result, cancellationToken).ConfigureAwait(false) };
+        return new QueryResult { Kind = QueryResultKind.Scalar, Documents = await capture.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false) };
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private ProcessRequest CreateRequest(string script, string? database, ShellResultCapture capture)
+    private ProcessRequest CreateRequest(string script, string? database, bool isShellCommand, ShellResultCapture capture)
     {
-        // Preserve the types still available to the shell. Editors reload through the driver.
         var arguments = new List<string> { _target.ConnectionString, "--quiet", "--norc", "--json=canonical" };
+        var environment = new Dictionary<string, string> { [ShellScript.MarkerVariable] = capture.Marker };
+        if (!isShellCommand)
+        {
+            arguments.Add("--exposeAsyncRewriter");
+            environment[ShellScript.ScriptVariable] = script;
+        }
         if (database is not null)
             arguments.AddRange(["--eval", $"db = db.getSiblingDB({JsonSerializer.Serialize(database)})"]);
-        arguments.AddRange(["--eval", script]);
-        return new ProcessRequest(_tools.Resolve("mongosh"), arguments) {
+        if (isShellCommand) arguments.AddRange(["--eval", ShellScript.StartResult]);
+        arguments.AddRange(["--eval", isShellCommand ? script : ShellScript.Evaluate]);
+        return new ProcessRequest(_tools.Resolve("mongosh"), arguments, Environment: environment)
+        {
             OnOutput = capture.AppendAsync,
             CaptureTailCharacters = ScriptOutput.PreviewCharacters,
         };

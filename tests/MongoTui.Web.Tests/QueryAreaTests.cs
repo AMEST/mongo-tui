@@ -257,6 +257,8 @@ public sealed class QueryAreaTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton(A.Fake<Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider>());
+        services.AddSingleton(new QueryOutputDownloads(TimeProvider.System));
         services.AddSingleton(fixture.Workspace);
         services.AddSingleton(fixture.Catalog);
         services.AddSingleton(fixture.Text);

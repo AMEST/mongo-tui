@@ -18,6 +18,7 @@ internal static class WebAuthenticationEndpoints
 
     public static void Map(WebApplication app)
     {
+        app.MapPost("/query-output", DownloadOutputAsync);
         app.MapGet("/login", () => new RazorComponentResult<LoginPage>());
         app.MapPost("/auth/password", PasswordAsync).RequireRateLimiting(SignInPolicy);
         app.MapPost("/auth/launch", LaunchAsync).RequireRateLimiting(SignInPolicy);
@@ -27,6 +28,25 @@ internal static class WebAuthenticationEndpoints
             sessions.Revoke(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
             return Results.NoContent();
         });
+    }
+
+    private static async Task<IResult> DownloadOutputAsync(HttpContext context, QueryOutputDownloads downloads,
+        WebSessionStore sessions, WebSecurityStamp stamp)
+    {
+        var request = context.Request;
+        if (request.ContentLength is not (> 0 and <= 100) || !request.HasFormContentType)
+            return Results.BadRequest();
+        var form = await request.ReadFormAsync(context.RequestAborted);
+        if (!Guid.TryParseExact(form["ticket"], "D", out var ticket)) return Results.BadRequest();
+        var state = await stamp.ReadAsync(context.RequestAborted);
+        var output = downloads.Redeem(ticket, sessions, state.Revision);
+        if (output is null) return Results.NotFound();
+        try
+        {
+            var stream = await output.OpenReadAsync(context.RequestAborted);
+            return Results.Stream(stream, "text/plain; charset=utf-8", "query-results.txt");
+        }
+        catch (ObjectDisposedException) { return Results.NotFound(); }
     }
 
     private static async Task<IResult> PasswordAsync(HttpContext context, WebSignInService signIn)

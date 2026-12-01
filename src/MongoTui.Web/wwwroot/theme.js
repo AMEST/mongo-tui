@@ -20,6 +20,26 @@
     setTimeout(() => URL.revokeObjectURL(url), downloadUrlLifetimeMs);
   };
   window.mongoTuiFiles = {
+    downloadOutput(ticket) {
+      const form = document.createElement('form'), input = document.createElement('input');
+      let target = document.getElementById('query-output-download');
+      if (!target) {
+        target = document.createElement('iframe');
+        target.id = target.name = 'query-output-download';
+        target.hidden = true;
+        document.body.append(target);
+      }
+      form.target = target.name;
+      form.method = 'post';
+      form.action = '/query-output';
+      input.type = 'hidden';
+      input.name = 'ticket';
+      input.value = ticket;
+      form.append(input);
+      document.body.append(form);
+      form.submit();
+      form.remove();
+    },
     downloadText(name, text) { download(name, new Blob([text], {type: jsonContentType})); },
     async downloadStream(name, stream) { download(name, new Blob([await stream.arrayBuffer()], {type: jsonContentType})); },
     copy(text) { return navigator.clipboard.writeText(text); }

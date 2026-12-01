@@ -111,8 +111,10 @@ The query timeout is shared by TUI and web. Configure it under **Settings → Qu
 
 Switch to **Raw (stdout/stderr)** at any point to see output from the current script run.
 The log updates as `mongosh` writes and remains available after an error. Returned values use
-Extended JSON. To save the full transcript, choose **Save output…** in the TUI result context
+Extended JSON where possible. Raw displays the shell rendering for values that cannot be
+serialized. To save the full transcript, choose **Save output…** in the TUI result context
 menu or use the download button in Web Script mode.
+A returned find or aggregation cursor shows one shell display batch. Use `.toArray()` to return all remaining documents.
 
 Queries use the tab's database. For example:
 

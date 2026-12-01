@@ -28,6 +28,57 @@ public sealed class MongoShellSessionTests(MongoFixture fixture) : IClassFixture
         output.ReadPreview().Text.Should().Be("  {migration started}\n[not JSON]\nraw_test\ndone  \n");
     }
 
+    [Theory]
+    [InlineData(20)]
+    [InlineData(100000)]
+    public async Task Should_ReturnDocumentsAndKeepLogs_WhenScriptWritesProgress(int logLength)
+    {
+        await using var session = CreateSession(new MongoConnectionTarget(fixture.ConnectionString));
+        await using var output = new ScriptOutput();
+        var database = NewCollection().Database.Value;
+        var script = $$"""
+            process.stdout.write('begin|' + 'x'.repeat({{logLength}}) + '|end');
+            db.items.insertOne({ count: Long('9007199254740993') });
+            db.items.find().toArray()
+            """;
+
+        var result = await session.EvaluateAsync(script, database, output, CancellationToken.None);
+
+        result.Documents.Should().ContainSingle().Subject["count"].AsInt64.Should().Be(9007199254740993L);
+        await using var stream = await output.OpenReadAsync(CancellationToken.None);
+        using var reader = new StreamReader(stream);
+        (await reader.ReadToEndAsync()).Should().StartWith("begin|" + new string('x', logLength) + "|end[")
+            .And.Contain("9007199254740993");
+    }
+
+    [Fact]
+    public async Task Should_RenderNativeOutput_WhenValueCannotBeSerializedAsExtendedJson()
+    {
+        await using var session = CreateSession(new MongoConnectionTarget(fixture.ConnectionString));
+        await using var output = new ScriptOutput();
+        const string script = "const value = {}; value.self = value; value";
+
+        await session.EvaluateAsync(script, null, output, CancellationToken.None);
+
+        output.ReadPreview().Text.Should().Contain("[Circular");
+    }
+
+    [Fact]
+    public async Task Should_ReturnDocuments_WhenUsingShellCommandSyntax()
+    {
+        using var gateway = new DriverMongoGateway(new MongoDatabaseDiscovery(NullLogger<MongoDatabaseDiscovery>.Instance));
+        var target = new MongoConnectionTarget(fixture.ConnectionString);
+        var collection = NewCollection();
+        await gateway.InsertOneAsync(target, collection, "{}", CancellationToken.None);
+        await using var session = CreateSession(target);
+
+        var result = await session.EvaluateAsync("show collections", collection.Database.Value, CancellationToken.None);
+
+        var commandResult = result.Documents.Should().ContainSingle().Subject;
+        var item = commandResult["value"].AsBsonArray.Should().ContainSingle().Subject.AsBsonDocument;
+        item["name"].AsString.Should().Be(collection.Collection.Value);
+    }
+
     [Fact]
     public async Task Should_RetainCompleteLogAndExtractCause_WhenShellFailsAfterLongOutput()
     {
@@ -49,6 +100,8 @@ public sealed class MongoShellSessionTests(MongoFixture fixture) : IClassFixture
     [Theory]
     [InlineData("db.getCollection('items').find({}).toArray()")]
     [InlineData("db.items.find({}).toArray()")]
+    [InlineData("db.items.find({})")]
+    [InlineData("db.items.aggregate([])")]
     [InlineData("'use strict'; const items = db.getCollection('items'); items.find({}).toArray()")]
     public async Task Should_QuerySelectedDatabase_WhenScriptUsesUnqualifiedDb(string script)
     {

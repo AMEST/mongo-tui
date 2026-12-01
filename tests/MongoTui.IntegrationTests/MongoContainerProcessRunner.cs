@@ -14,8 +14,10 @@ internal sealed class MongoContainerProcessRunner(MongoDbContainer container) : 
         {
             Server = new MongoServerAddress("127.0.0.1", 27017),
         };
+        var environment = request.Environment?.Select(item => $"{item.Key}={item.Value}") ?? [];
         var result = await container.ExecAsync(
-            [Path.GetFileName(request.FileName), prefix + connection, .. request.Arguments.Skip(1)], cancellationToken).ConfigureAwait(false);
+            ["env", .. environment, Path.GetFileName(request.FileName), prefix + connection, .. request.Arguments.Skip(1)],
+            cancellationToken).ConfigureAwait(false);
         if (request.OnOutput is { } onOutput)
         {
             await onOutput(new(result.Stdout, false)).ConfigureAwait(false);

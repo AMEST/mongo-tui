@@ -1,3 +1,4 @@
+using System.IO.MemoryMappedFiles;
 using System.Text;
 using MongoTui.Application.Abstractions.Process;
 
@@ -62,10 +63,16 @@ public sealed class ScriptOutput : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _file is null
-                ? new MemoryStream(Encoding.UTF8.GetBytes(ReadPreview().Text), writable: false)
-                : new FileStream(_file.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+            if (_file is null)
+                return new MemoryStream(Encoding.UTF8.GetBytes(ReadPreview().Text), writable: false);
+            if (OperatingSystem.IsWindows())
+                return new FileStream(_file.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
                     bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+            // The mapping retains the anonymous file even if the run closes during a download.
+            using var mapping = MemoryMappedFile.CreateFromFile(_file, null, 0, MemoryMappedFileAccess.Read,
+                HandleInheritability.None, leaveOpen: true);
+            return mapping.CreateViewStream(0, _file.Length, MemoryMappedFileAccess.Read);
         }
         finally { _write.Release(); }
     }
@@ -93,14 +100,15 @@ public sealed class ScriptOutput : IAsyncDisposable
     {
         var options = new FileStreamOptions
         {
-            Access = FileAccess.Write,
+            Access = FileAccess.ReadWrite,
             Mode = FileMode.CreateNew,
             Share = FileShare.Read | FileShare.Delete,
             BufferSize = 1,
-            Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose,
+            Options = OperatingSystem.IsWindows() ? FileOptions.Asynchronous | FileOptions.DeleteOnClose : FileOptions.Asynchronous,
         };
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         _file = new FileStream(Path.Combine(Path.GetTempPath(), $"mongotui-output-{Guid.NewGuid():N}.txt"), options);
+        if (!OperatingSystem.IsWindows()) File.Delete(_file.Name);
         await _file.WriteAsync(Encoding.UTF8.GetBytes(ReadPreview().Text)).ConfigureAwait(false);
     }
 
