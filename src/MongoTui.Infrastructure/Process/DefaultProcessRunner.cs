@@ -8,23 +8,60 @@ public sealed class DefaultProcessRunner : IProcessRunner
 {
     public async Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var process = new System.Diagnostics.Process { StartInfo = BuildStartInfo(request) };
         process.Start();
 
-        var standardOutput = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var standardError = process.StandardError.ReadToEndAsync(cancellationToken);
+        using var execution = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var stop = execution.Token.Register(() => Kill(process));
+        var standardOutput = CaptureAsync(process.StandardOutput, request, false, execution);
+        var standardError = CaptureAsync(process.StandardError, request, true, execution);
+        await Task.WhenAll(process.WaitForExitAsync(execution.Token), standardOutput, standardError).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var stdout = await standardOutput.ConfigureAwait(false);
+        var stderr = await standardError.ConfigureAwait(false);
+        return new ProcessResult(process.ExitCode, stdout.Text, stderr.Text) { StandardOutputTruncated = stdout.Truncated };
+    }
 
+    private static async Task<(string Text, bool Truncated)> CaptureAsync(StreamReader reader, ProcessRequest request,
+        bool isStandardError, CancellationTokenSource execution)
+    {
         try
         {
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            if (request.OnOutput is not { } onOutput)
+                return (await reader.ReadToEndAsync(execution.Token).ConfigureAwait(false), false);
+
+            var truncated = false;
+
+            var buffer = new char[4096];
+            var text = new StringBuilder();
+            var pending = 0;
+            int count;
+            while ((count = await reader.ReadAsync(buffer.AsMemory(pending), execution.Token).ConfigureAwait(false)) > 0)
+            {
+                count += pending;
+                // Keep the two UTF-16 code units of a supplementary character in one chunk.
+                pending = char.IsHighSurrogate(buffer[count - 1]) ? 1 : 0;
+                var chunk = new string(buffer, 0, count - pending);
+                if (pending > 0) buffer[0] = buffer[count - 1];
+                if (chunk.Length == 0) continue;
+                text.Append(chunk);
+                if (request.CaptureTailCharacters is { } limit && text.Length > limit)
+                {
+                    var remove = text.Length - limit;
+                    if (remove < text.Length && char.IsLowSurrogate(text[remove])) remove++;
+                    text.Remove(0, remove);
+                    truncated = true;
+                }
+                await onOutput(new ProcessOutput(chunk, isStandardError)).ConfigureAwait(false);
+            }
+            return (text.ToString(), truncated);
         }
-        catch (OperationCanceledException)
+        catch when (!execution.IsCancellationRequested)
         {
-            Kill(process);
+            execution.Cancel();
             throw;
         }
-
-        return new ProcessResult(process.ExitCode, await standardOutput.ConfigureAwait(false), await standardError.ConfigureAwait(false));
     }
 
     private static System.Diagnostics.ProcessStartInfo BuildStartInfo(ProcessRequest request)

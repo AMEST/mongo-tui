@@ -14,9 +14,23 @@ namespace MongoTui.TUI.Views;
 internal sealed class ResultTextView : TextView
 {
     private int? _contextRow;
+    private long _firstOutputLine;
 
     /// <summary>Row the last context menu was opened on, or the caret when opened from the keyboard.</summary>
     public int DocumentRow => _contextRow ?? CurrentRow;
+
+    internal void ShowOutput(string text, bool reset, long firstLine = 0)
+    {
+        var removedLines = firstLine - _firstOutputLine;
+        _firstOutputLine = firstLine;
+        if (!reset && removedLines == 0 && Text == text) return;
+        var position = Viewport.Location;
+        var follow = reset || position.Y + Viewport.Height >= GetContentSize().Height;
+        Text = text;
+        var bottom = Math.Max(0, GetContentSize().Height - Viewport.Height);
+        ScrollTo(new Point(reset ? 0 : position.X, follow ? bottom : (int)Math.Clamp(position.Y - removedLines, 0, bottom)));
+        SetNeedsDraw();
+    }
 
     protected override bool OnKeyDown(Key key)
     {

@@ -81,7 +81,7 @@ public sealed partial class MainWindow
     {
         var application = Application;
         _tree.Remove(connection.Profile.Id);
-        var closeTabs = _queryTabs.CloseForConnectionAsync(connection.Profile.Id, application);
+        var closeTabs = _queryTabs.CloseForConnectionAsync(connection.Profile.Id);
         try
         {
             if (_diagnostics is not null)

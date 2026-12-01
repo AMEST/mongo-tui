@@ -14,8 +14,27 @@ internal sealed class MongoContainerProcessRunner(MongoDbContainer container) : 
         {
             Server = new MongoServerAddress("127.0.0.1", 27017),
         };
+        var environment = request.Environment?.Select(item => $"{item.Key}={item.Value}") ?? [];
         var result = await container.ExecAsync(
-            [Path.GetFileName(request.FileName), prefix + connection, .. request.Arguments.Skip(1)], cancellationToken).ConfigureAwait(false);
-        return new ProcessResult(checked((int)(result.ExitCode ?? -1)), result.Stdout, result.Stderr);
+            ["env", .. environment, Path.GetFileName(request.FileName), prefix + connection, .. request.Arguments.Skip(1)],
+            cancellationToken).ConfigureAwait(false);
+        if (request.OnOutput is { } onOutput)
+        {
+            await onOutput(new(result.Stdout, false)).ConfigureAwait(false);
+            await onOutput(new(result.Stderr, true)).ConfigureAwait(false);
+        }
+        var limit = request.CaptureTailCharacters ?? int.MaxValue;
+        return new ProcessResult(checked((int)(result.ExitCode ?? -1)), Tail(result.Stdout, limit), Tail(result.Stderr, limit))
+        {
+            StandardOutputTruncated = result.Stdout.Length > limit,
+        };
+    }
+
+    private static string Tail(string text, int limit)
+    {
+        if (text.Length <= limit) return text;
+        var start = text.Length - limit;
+        if (start < text.Length && char.IsLowSurrogate(text[start])) start++;
+        return text[start..];
     }
 }

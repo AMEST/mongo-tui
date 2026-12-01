@@ -13,8 +13,10 @@ public static class JavaScriptCalls
     public const string OpenMenu = "mongoTuiMenu.open";
     public const string FocusMenuTrigger = "mongoTuiMenu.focus";
     public const string CopyText = "mongoTuiFiles.copy";
+    public const string DownloadOutput = "mongoTuiFiles.downloadOutput";
     public const string DownloadText = "mongoTuiFiles.downloadText";
     public const string DownloadStream = "mongoTuiFiles.downloadStream";
+    public const string FollowOutput = "mongoTuiOutput.follow";
 
     public static class Editor
     {

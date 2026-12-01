@@ -34,7 +34,7 @@ public sealed class WebSessionAuthenticationMiddleware(RequestDelegate next)
             && (request.Path is { Value: "/" or "/login" }
                 || request.Path.StartsWithSegments("/_content/MongoTui.Web")
                 || request.Path == "/_framework/blazor.web.js" || request.Path == "/_blazor/initializers"))
-        || (HttpMethods.IsPost(request.Method) && request.Path is { Value: "/auth/password" or "/auth/launch" });
+        || (HttpMethods.IsPost(request.Method) && request.Path is { Value: "/auth/password" or "/auth/launch" or "/query-output" });
 
     private static string? ReadToken(HttpRequest request)
     {

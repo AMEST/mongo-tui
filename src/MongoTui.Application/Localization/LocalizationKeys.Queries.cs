@@ -120,6 +120,7 @@ public static partial class LocalizationKeys
         public const string EmptyHint = "Query.EmptyHint";
         public const string ExportResults = "Query.ExportResults";
         public const string Failed = "Query.Failed";
+        public const string ResultFormatError = "Query.ResultFormatError";
         public const string Filter = "Query.Filter";
         public const string New = "Query.New";
         public const string Page = "Query.Page";
@@ -151,7 +152,12 @@ public static partial class LocalizationKeys
         public const string CopyDocument = "Result.CopyDocument";
         public const string Export = "Result.Export";
         public const string Json = "Result.Json";
+        public const string OpenOutput = "Result.OpenOutput";
+        public const string OutputPreview = "Result.OutputPreview";
+        public const string OutputSaved = "Result.OutputSaved";
         public const string Raw = "Result.Raw";
+        public const string ReplaceOutput = "Result.ReplaceOutput";
+        public const string SaveOutput = "Result.SaveOutput";
         public const string Table = "Result.Table";
         public const string Tree = "Result.Tree";
     }

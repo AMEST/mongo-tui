@@ -111,7 +111,9 @@
   <data name="View.table" xml:space="preserve"><value>Table</value></data>
   <data name="View.tree" xml:space="preserve"><value>Tree</value></data>
   <data name="View.json" xml:space="preserve"><value>JSON</value></data>
-  <data name="Result.Raw" xml:space="preserve"><value>Raw (stdout)</value></data>
+  <data name="Result.Raw" xml:space="preserve"><value>Raw (stdout/stderr)</value></data>
+  <data name="Result.OpenOutput" xml:space="preserve"><value>Open output</value></data>
+  <data name="Result.OutputPreview" xml:space="preserve"><value>Showing the latest output. Save the output to get the full log.</value></data>
   <data name="Document.Title" xml:space="preserve"><value>Document</value></data>
   <data name="Document.Add" xml:space="preserve"><value>Add document</value></data>
   <data name="Document.Open" xml:space="preserve"><value>Open document</value></data>
@@ -285,6 +287,7 @@
   <data name="WebAuth.SignOut" xml:space="preserve"><value>Sign out</value></data>
   <data name="WebAuth.StartupLink" xml:space="preserve"><value>Sign-in link: {0}</value></data>
   <data name="WebAuth.StartupHint" xml:space="preserve"><value>The link is single-use and expires in 15 minutes. With master-password protection, you can also sign in at the regular Web address.</value></data>
+  <data name="Query.ResultFormatError" xml:space="preserve"><value>The script completed. Its result could not be read as BSON. Open Raw to see the output.</value></data>
   <data name="Query.Failed" xml:space="preserve"><value>Query execution failed: {0}</value></data>
   <data name="Nav.files" xml:space="preserve"><value>Files</value></data>
   <data name="Menu.Query.OpenFile" xml:space="preserve"><value>Open query file</value></data>

@@ -303,3 +303,6 @@ button[data-pending=true]{opacity:1;cursor:progress}
   .profiler-scope { grid-template-columns: minmax(0, 1fr); }
   .profiler-scope button { justify-self: start; }
 }
+.raw-output-scroll { position: absolute; inset: 0; overflow: auto; }
+.raw-output-notice { position: sticky; top: 0; padding: 8px 24px; background: var(--surface); color: var(--muted); font-size: 12px; }
+.query-error #open-query-output { flex: none; margin-left: auto; }

@@ -121,6 +121,7 @@ public sealed class WebHost
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<WebSessionStore>();
+        services.AddSingleton<QueryOutputDownloads>();
         services.AddSingleton<WebSecurityStamp>();
         services.AddScoped<WebSignInService>();
         services.AddScoped<WebCircuitSession>();

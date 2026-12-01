@@ -157,7 +157,12 @@
   <data name="Result.Table" xml:space="preserve"><value>Таблица</value></data>
   <data name="Result.Tree" xml:space="preserve"><value>Дерево</value></data>
   <data name="Result.Json" xml:space="preserve"><value>JSON</value></data>
-  <data name="Result.Raw" xml:space="preserve"><value>Raw (stdout)</value></data>
+  <data name="Result.Raw" xml:space="preserve"><value>Вывод (stdout/stderr)</value></data>
+  <data name="Result.OpenOutput" xml:space="preserve"><value>Открыть вывод</value></data>
+  <data name="Result.OutputPreview" xml:space="preserve"><value>Показан конец вывода. Сохраните вывод, чтобы получить весь лог.</value></data>
+  <data name="Result.OutputSaved" xml:space="preserve"><value>Вывод сохранён в {0}.</value></data>
+  <data name="Result.ReplaceOutput" xml:space="preserve"><value>Заменить существующий файл {0}?</value></data>
+  <data name="Result.SaveOutput" xml:space="preserve"><value>Сохранить вывод…</value></data>
   <data name="Result.CopyAll" xml:space="preserve"><value>Копировать всё</value></data>
   <data name="Result.CopyDocument" xml:space="preserve"><value>Копировать документ (JSON)</value></data>
   <data name="Result.Export" xml:space="preserve"><value>Экспорт результатов...</value></data>
@@ -436,6 +441,7 @@ SRV/TXT-записи DNS должны разрешаться локально.</
   <data name="Index.DeleteHint" xml:space="preserve"><value>Удалить индекс «{0}»?</value></data>
   <data name="Index.UniqueBadge" xml:space="preserve"><value>уникальный</value></data>
   <data name="Common.Refresh" xml:space="preserve"><value>Обновить</value></data>
+  <data name="Query.ResultFormatError" xml:space="preserve"><value>Скрипт выполнен. Результат не удалось прочитать как BSON. Вывод доступен в режиме Raw.</value></data>
   <data name="Query.Failed" xml:space="preserve"><value>Ошибка выполнения запроса: {0}</value></data>
   <data name="TextEditing.SelectAll" xml:space="preserve"><value>Выделить всё</value></data>
   <data name="TextEditing.Clear" xml:space="preserve"><value>Очистить текст</value></data>

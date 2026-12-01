@@ -38,7 +38,10 @@ public sealed class QueryService : IAsyncDisposable
         _metrics = metrics;
     }
 
-    public async Task<QueryResult> ExecuteAsync(QueryExecutionContext context, CancellationToken cancellationToken)
+    public Task<QueryResult> ExecuteAsync(QueryExecutionContext context, CancellationToken cancellationToken) =>
+        ExecuteAsync(context, null, cancellationToken);
+
+    public async Task<QueryResult> ExecuteAsync(QueryExecutionContext context, ScriptOutput? output, CancellationToken cancellationToken)
     {
         using var scope = _logger.BeginScope(new Dictionary<string, object?>
         {
@@ -48,8 +51,8 @@ public sealed class QueryService : IAsyncDisposable
         _logger.LogDebug("Executing shell query ({ScriptLength} characters)", context.Script.Length);
         return await _metrics.ObserveAsync(context.ConnectionId, context.Database, context.Collection,
             QueryOperationKind.Script, QuerySource.Shell, QueryPurpose.User,
-            () => ExecuteWithTimeoutAsync((_, token) => ExecuteScriptAsync(context, cancellationToken, token),
-                cancellationToken), result => context.UseRawOutput ? null : result.Documents.Count).ConfigureAwait(false);
+            () => ExecuteWithTimeoutAsync((_, token) => ExecuteScriptAsync(context, output, cancellationToken, token),
+                cancellationToken), result => result.Documents.Count).ConfigureAwait(false);
     }
 
     /// <summary>Uses the same configured deadline as shell queries, including the driver's server timeout.</summary>
@@ -103,7 +106,7 @@ public sealed class QueryService : IAsyncDisposable
         }
     }
 
-    private async Task<QueryResult> ExecuteScriptAsync(QueryExecutionContext context,
+    private async Task<QueryResult> ExecuteScriptAsync(QueryExecutionContext context, ScriptOutput? output,
         CancellationToken historyCancellationToken, CancellationToken cancellationToken)
     {
         var session = await GetOrCreateSessionAsync(context.TabId, context.Target, cancellationToken).ConfigureAwait(false);
@@ -113,9 +116,7 @@ public sealed class QueryService : IAsyncDisposable
 
         try
         {
-            var result = await (context.UseRawOutput
-                ? session.EvaluateRawAsync(context.Script, context.Database, cancellationToken)
-                : session.EvaluateAsync(context.Script, context.Database, cancellationToken)).ConfigureAwait(false);
+            var result = await session.EvaluateAsync(context.Script, context.Database, output, cancellationToken).ConfigureAwait(false);
             success = true;
 
             return result with { Elapsed = stopwatch.Elapsed };

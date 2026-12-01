@@ -21,6 +21,9 @@ All notable changes to this project are documented in this file.
 - Explain for simple find/findOne/read-only aggregate expressions: plan tree, execution metrics,
   warnings, temporary raw JSON, copy, and completion snippets in both editors.
 - F8 / Ctrl+Shift+Enter opens Explain; unlock secrets moves to Ctrl+F8.
+- **Live script output** — switch to Raw during a run or open it from an error in TUI and Web.
+  Both shell streams are available for the same execution, with full transcript downloads
+  and file saving for long logs.
 
 ## v0.10.0
 

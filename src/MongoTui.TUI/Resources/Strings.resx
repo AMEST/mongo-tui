@@ -157,7 +157,12 @@
   <data name="Result.Table" xml:space="preserve"><value>Table</value></data>
   <data name="Result.Tree" xml:space="preserve"><value>Tree</value></data>
   <data name="Result.Json" xml:space="preserve"><value>JSON</value></data>
-  <data name="Result.Raw" xml:space="preserve"><value>Raw (stdout)</value></data>
+  <data name="Result.Raw" xml:space="preserve"><value>Raw (stdout/stderr)</value></data>
+  <data name="Result.OpenOutput" xml:space="preserve"><value>Open output</value></data>
+  <data name="Result.OutputPreview" xml:space="preserve"><value>Showing the latest output. Save the output to get the full log.</value></data>
+  <data name="Result.OutputSaved" xml:space="preserve"><value>Output saved to {0}.</value></data>
+  <data name="Result.ReplaceOutput" xml:space="preserve"><value>Replace the existing file {0}?</value></data>
+  <data name="Result.SaveOutput" xml:space="preserve"><value>Save output…</value></data>
   <data name="Result.CopyAll" xml:space="preserve"><value>Copy all</value></data>
   <data name="Result.CopyDocument" xml:space="preserve"><value>Copy document (JSON)</value></data>
   <data name="Result.Export" xml:space="preserve"><value>Export results...</value></data>
@@ -436,6 +441,7 @@ SRV/TXT DNS records must resolve locally.</value>
   <data name="Index.DeleteHint" xml:space="preserve"><value>Delete index “{0}”?</value></data>
   <data name="Index.UniqueBadge" xml:space="preserve"><value>unique</value></data>
   <data name="Common.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Query.ResultFormatError" xml:space="preserve"><value>The script completed. Its result could not be read as BSON. Open Raw to see the output.</value></data>
   <data name="Query.Failed" xml:space="preserve"><value>Query execution failed: {0}</value></data>
   <data name="TextEditing.SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="TextEditing.Clear" xml:space="preserve"><value>Clear all text</value></data>
