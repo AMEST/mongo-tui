@@ -51,18 +51,17 @@ Run `mongo-tui --version` to check the build version, license and author credits
 
 ### macOS — required before first launch
 
-The desktop window requires macOS 26 or later.
-For a trusted release archive, open a terminal in the extracted application directory. Before
-first launch, recursively remove the quarantine attribute from the launcher, app binary and native
-libraries, including `PhotinoX.Native.dylib`.
+For the CLI, download `mongotui-osx-arm64.tar.gz` for Apple Silicon or `mongotui-osx-x64.tar.gz`
+for Intel. Open a terminal in the extracted directory of the trusted release. Before first launch,
+recursively clear quarantine on `mongo-tui` and its bundled native libraries.
 
 ```sh
 xattr -dr com.apple.quarantine .
-./mongo-tui-desktop
+./mongo-tui
 ```
 
-To install the app in your account, download and extract `mango-tui-app-osx-arm64.zip` for Apple Silicon
-or `mango-tui-app-osx-x64.zip` for Intel. Move `MangoTui.app` into your Applications folder and
+For the desktop window, download `MangoTUI.app.zip`. It contains a single `MangoTui.app` for both
+Apple Silicon and Intel and requires macOS 26 or later. Move the app to your Applications folder and
 recursively clear quarantine on the whole bundle before opening it.
 
 ```sh

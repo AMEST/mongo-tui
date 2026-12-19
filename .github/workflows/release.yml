@@ -58,6 +58,7 @@ jobs:
         find publish/${{ matrix.artifact_name }} -name '*.pdb' -delete
 
     - name: Publish desktop launcher
+      if: runner.os != 'macOS'
       shell: bash
       run: |
         version="${GITHUB_REF_NAME#v}"
@@ -113,25 +114,53 @@ jobs:
     - name: Package archive
       shell: bash
       run: |
-        tar -czf ${{ matrix.artifact_name }}.tar.gz -C publish/${{ matrix.artifact_name }} .
-
-    - name: Package macOS application
-      if: runner.os == 'macOS'
-      shell: bash
-      run: |
-        bash packaging/macos/package-app.sh publish/${{ matrix.artifact_name }} \
-          mango-tui-app-${{ matrix.rid }}.zip "${GITHUB_REF_NAME#v}"
+        source_dir="publish/${{ matrix.artifact_name }}"
+        archive="${{ matrix.artifact_name }}.tar.gz"
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          bash packaging/macos/package-cli.sh "$source_dir" "$archive"
+        else
+          tar -czf "$archive" -C "$source_dir" .
+        fi
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.artifact_name }}
-        path: |
-          ${{ matrix.artifact_name }}.tar.gz
-          mango-tui-app-${{ matrix.rid }}.zip
+        path: ${{ matrix.artifact_name }}.tar.gz
+        if-no-files-found: error
+
+  package-macos-app:
+    needs: build-and-release
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download macOS builds
+      uses: actions/download-artifact@v4
+      with:
+        pattern: mongotui-osx-*
+        merge-multiple: true
+
+    - name: Package universal macOS application
+      shell: bash
+      run: |
+        mkdir -p publish/osx-arm64 publish/osx-x64
+        tar -xzf mongotui-osx-arm64.tar.gz -C publish/osx-arm64
+        tar -xzf mongotui-osx-x64.tar.gz -C publish/osx-x64
+        bash packaging/macos/package-app.sh publish/osx-arm64 MangoTUI.app.zip \
+          "${GITHUB_REF_NAME#v}" publish/osx-x64
+
+    - name: Upload macOS application
+      uses: actions/upload-artifact@v4
+      with:
+        name: MangoTUI-app
+        path: MangoTUI.app.zip
+        if-no-files-found: error
 
   create-release:
-    needs: build-and-release
+    needs: [build-and-release, package-macos-app]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -143,5 +172,5 @@ jobs:
       with:
         files: |
           **/*.tar.gz
-          **/mango-tui-app-*.zip
+          **/MangoTUI.app.zip
         generate_release_notes: true

@@ -37,7 +37,7 @@ output="$root/artifacts/macos/$rid"
 mkdir -p "$(dirname "$output")"
 staging=$(mktemp -d "$(dirname "$output")/.package.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
-archive="mango-tui-app-$rid.zip"
+archive=MangoTUI.app.zip
 "$root/packaging/macos/package-app.sh" "$root/artifacts/desktop/$rid" "$staging/$archive" "$version"
 ditto -x -k "$staging/$archive" "$staging"
 

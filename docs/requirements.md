@@ -82,9 +82,9 @@ xattr -dr com.apple.quarantine .
 ```
 
 The recursive command covers the binaries and libraries, including `PhotinoX.Native.dylib`.
-Run `./mongo-tui-desktop` for a native window, or follow the
-[`.app` installation instructions](../README.md#macos--required-before-first-launch), which include
-the required quarantine removal for the entire app bundle.
+For a native window, download `MangoTUI.app.zip` for Apple Silicon or Intel and follow the
+[`.app` installation instructions](../README.md#macos--required-before-first-launch).
+They cover clearing quarantine on the entire app bundle.
 
 ## Linux
 
