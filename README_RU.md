@@ -233,6 +233,18 @@ PageUp/PageDown прокручивают на страницу. При пере�
 
 ## Разработка
 
+Для локальной сборки нужен .NET 10 SDK. На Windows запускайте скрипт из Git Bash.
+
+```sh
+./scripts/build-desktop.sh                  # Текущая платформа, результат в artifacts/desktop/<rid>/
+./scripts/build-macos-app.sh                # На macOS, результат в artifacts/macos/<rid>/
+./scripts/build-macos-app.sh osx-x64 0.11.0  # Можно указать архитектуру и версию
+```
+
+На Apple Silicon собранное приложение открывается командой `open artifacts/macos/osx-arm64/MangoTui.app`.
+В обычной сборке запускайте `mongo-tui-desktop` (`.exe` на Windows). Локальная сборка для Windows
+ищет `mongosh` в `PATH`, если он отсутствует в `thirdparty`.
+
 [Сборка, запуск и тесты](docs/requirements-ru.md#сборка-из-исходников) ·
 [Публикация сборки](docs/requirements-ru.md#публикация-сборки) ·
 [Правила проекта](AGENTS.md) · [Сборка релиза](.github/workflows/release.yml) · [История изменений](CHANGELOG.md).

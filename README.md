@@ -231,6 +231,18 @@ Choose the logging level in Settings → Logging in TUI or Web. The preference i
 
 ## Development
 
+Run these scripts with the .NET 10 SDK to build a desktop package locally. On Windows, use Git Bash.
+
+```sh
+./scripts/build-desktop.sh                  # Current platform, output in artifacts/desktop/<rid>/
+./scripts/build-macos-app.sh                # On macOS, output in artifacts/macos/<rid>/
+./scripts/build-macos-app.sh osx-x64 0.11.0  # Optional runtime identifier and version
+```
+
+On Apple Silicon, open the local build with `open artifacts/macos/osx-arm64/MangoTui.app` after
+building it. The portable package contains `mongo-tui-desktop` (`.exe` on Windows). Local Windows
+builds look for `mongosh` on `PATH` when it is absent from `thirdparty`.
+
 [Build, run and test](docs/requirements.md#build-from-source) ·
 [Publish a build](docs/requirements.md#publish-a-build) ·
 [Project conventions](AGENTS.md) · [Release workflow](.github/workflows/release.yml) · [Changelog](CHANGELOG.md).
