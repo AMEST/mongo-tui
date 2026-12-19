@@ -13,6 +13,8 @@ public static class AppPaths
 
     public static string LogsDirectory => Path.Combine(RootDirectory, "logs");
 
+    public static string WebViewDataDirectory => Path.Combine(RootDirectory, "webview");
+
     public static string LogFilePattern => Path.Combine(LogsDirectory, "app-.log");
 
     public static string DatabaseFile => Path.Combine(RootDirectory, "mongotui.db");

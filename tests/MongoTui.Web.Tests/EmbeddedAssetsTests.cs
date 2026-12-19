@@ -11,7 +11,7 @@ public sealed class EmbeddedAssetsTests
     [InlineData("wwwroot", "editor.js")]
     [InlineData("wwwroot", "theme.js")]
     [InlineData("wwwroot", "auth.js")]
-    [InlineData("wwwroot", "favicon.svg")]
+    [InlineData("wwwroot", "mango-tui.png")]
     [InlineData("framework", "blazor.web.js")]
     public void Should_ReadAssetFromAssembly_WhenPhysicalFilesAreUnavailable(string root, string name)
     {

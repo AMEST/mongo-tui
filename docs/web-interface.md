@@ -4,6 +4,10 @@
 `mongo-tui` retains the terminal interface. `web --help` prints usage and exits.
 Run from source with `dotnet run --project src/MongoTui.TUI -- web --open`.
 
+`mongo-tui ui` opens this interface in a PhotinoX window using a free IPv4 loopback port and the
+one-time launch link. Closing its main window stops Kestrel. The desktop launcher runs this same
+command from the release directory or the macOS app bundle.
+
 Available since **0.8.0**. Self-contained release archives include both .NET and ASP.NET Core;
 framework-dependent builds require both 10.0 runtimes even when starting in TUI mode.
 See [installation](requirements.md) and [release preparation](releasing.md).

@@ -8,7 +8,7 @@
 <SecurityGate>
     <div class="app-shell">
         <header class="app-header">
-            <a class="brand" href="/"><span class="brand-mark"><Icon Name="@IconNames.Database" Size="22" /></span>MongoTui<span class="badge">WEB</span></a>
+            <a class="brand" href="/"><Brand /></a>
             <nav class="main-nav" aria-label="@L[LocalizationKeys.App.Navigation]">
                 @foreach (var item in new[] { (MainPage.Workspace, IconNames.Grid, LocalizationKeys.Nav.Workspace), (MainPage.Connections, IconNames.Plug, LocalizationKeys.Nav.Connections), (MainPage.Files, IconNames.Bookmark, LocalizationKeys.Nav.Files), (MainPage.History, IconNames.History, LocalizationKeys.Nav.History), (MainPage.Diagnostics, IconNames.Activity, "Diagnostics.Title"), (MainPage.Logs, IconNames.Logs, LocalizationKeys.Nav.Logs), (MainPage.Settings, IconNames.Settings, LocalizationKeys.Nav.Settings) })
                 {

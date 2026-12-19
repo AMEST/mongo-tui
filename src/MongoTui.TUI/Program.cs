@@ -28,6 +28,14 @@ if (args.Contains("--version", StringComparer.Ordinal))
 }
 
 WebOptions? webOptions = null;
+var desktopMode = args.FirstOrDefault() == "ui";
+if (desktopMode && args.Length > 1)
+{
+    var help = args.Length == 2 && args[1] is "--help" or "-h";
+    await (help ? Console.Out : Console.Error).WriteLineAsync(new WebText()[LocalizationKeys.Cli.UiUsage]);
+    return help ? 0 : 2;
+}
+
 if (args.FirstOrDefault() == "web")
 {
     try { webOptions = WebOptions.Parse(args[1..]); }
@@ -75,6 +83,10 @@ TaskScheduler.UnobservedTaskException += (_, args) =>
 
 try
 {
+    if (desktopMode)
+        return new DesktopHost(new MongoTui.Web.Bootstrap.WebHost()).Run(
+            AddCoreServices, new DesktopWindow(AppPaths.WebViewDataDirectory).Run);
+
     if (webOptions is not null)
         return await new MongoTui.Web.Bootstrap.WebHost().RunAsync(webOptions, AddCoreServices);
 
@@ -91,7 +103,7 @@ try
 catch (Exception ex)
 {
     Log.Fatal("Application terminated unexpectedly: {Failure}", ExceptionDiagnostics.Describe(ex));
-    if (webOptions is not null)
+    if (webOptions is not null || desktopMode)
         await Console.Error.WriteLineAsync(new ResxLocalizer().Format(
             LocalizationKeys.Cli.WebStartupFailed, ex.GetType().Name, AppPaths.LogsDirectory));
     return 1;

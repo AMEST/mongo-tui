@@ -77,16 +77,14 @@ from [Releases](https://github.com/AMEST/mongo-tui/releases). For example:
 mkdir -p ./mongotui
 tar -xzf ./mongotui-osx-arm64.tar.gz -C ./mongotui
 cd ./mongotui
-xattr -d com.apple.quarantine ./mongo-tui
-xattr -d com.apple.quarantine ./libe_sqlite3.dylib
-xattr -d com.apple.quarantine ./libonigwrap.dylib
-chmod +x ./mongo-tui
+xattr -dr com.apple.quarantine .
 ./mongo-tui
 ```
 
-**Downloaded binaries are unsigned and not notarized. Removing quarantine before the
-first launch is required for Gatekeeper.** If `xattr` reports `No such xattr`, that file
-already has no quarantine attribute; continue with the remaining commands.
+The recursive command covers the binaries and libraries, including `PhotinoX.Native.dylib`.
+Run `./mongo-tui-desktop` for a native window, or follow the
+[`.app` installation instructions](../README.md#macos--required-before-first-launch), which include
+the required quarantine removal for the entire app bundle.
 
 ## Linux
 
@@ -128,6 +126,9 @@ Even a self-contained build needs native .NET system libraries. **Ubuntu 24.04**
 sudo apt-get update
 sudo apt-get install -y ca-certificates libc6 libgcc-s1 libgssapi-krb5-2 libicu74 libssl3t64 libstdc++6 tzdata zlib1g
 ```
+
+The desktop window also needs WebKitGTK 4.1 and libnotify. On Ubuntu 24.04, run
+`sudo apt-get install -y libwebkit2gtk-4.1-0 libnotify4`.
 
 For a framework-dependent build on **Ubuntu 24.04**, install the runtime:
 

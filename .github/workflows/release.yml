@@ -7,6 +7,7 @@ on:
 env:
   DOTNET_VERSION: '10.0.x'
   PROJECT_PATH: src/MongoTui.TUI/MongoTui.TUI.csproj
+  DESKTOP_PROJECT_PATH: src/MongoTui.Desktop/MongoTui.Desktop.csproj
 
 jobs:
   build-and-release:
@@ -56,6 +57,28 @@ jobs:
           -o publish/${{ matrix.artifact_name }}
         find publish/${{ matrix.artifact_name }} -name '*.pdb' -delete
 
+    - name: Publish desktop launcher
+      shell: bash
+      run: |
+        version="${GITHUB_REF_NAME#v}"
+        dotnet publish "$DESKTOP_PROJECT_PATH" \
+          -c Release -r ${{ matrix.rid }} --self-contained true \
+          -p:PublishSingleFile=true -p:PublishTrimmed=true \
+          -p:IncludeNativeLibrariesForSelfExtract=true \
+          -p:Version="$version" -p:DebugType=none -p:DebugSymbols=false \
+          -o publish/desktop
+        cp publish/desktop/mongo-tui-desktop${{ runner.os == 'Windows' && '.exe' || '' }} publish/${{ matrix.artifact_name }}/
+
+    - name: Include shortcut installer
+      if: runner.os != 'macOS'
+      shell: bash
+      run: |
+        if [[ "$RUNNER_OS" == Windows ]]; then
+          cp packaging/windows/install-desktop.bat publish/${{ matrix.artifact_name }}/
+        else
+          install -m 755 packaging/linux/install-desktop.sh publish/${{ matrix.artifact_name }}/
+        fi
+
     - name: Bundle mongosh (Windows only)
       if: matrix.rid == 'win-x64'
       shell: bash
@@ -92,11 +115,20 @@ jobs:
       run: |
         tar -czf ${{ matrix.artifact_name }}.tar.gz -C publish/${{ matrix.artifact_name }} .
 
+    - name: Package macOS application
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        bash packaging/macos/package-app.sh publish/${{ matrix.artifact_name }} \
+          mango-tui-app-${{ matrix.rid }}.zip "${GITHUB_REF_NAME#v}"
+
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.artifact_name }}
-        path: ${{ matrix.artifact_name }}.tar.gz
+        path: |
+          ${{ matrix.artifact_name }}.tar.gz
+          mango-tui-app-${{ matrix.rid }}.zip
 
   create-release:
     needs: build-and-release
@@ -109,5 +141,7 @@ jobs:
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v1
       with:
-        files: '**/*.tar.gz'
+        files: |
+          **/*.tar.gz
+          **/mango-tui-app-*.zip
         generate_release_notes: true

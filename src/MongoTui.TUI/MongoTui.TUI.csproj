@@ -2,9 +2,11 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
     <RootNamespace>MongoTui.TUI</RootNamespace>
     <AssemblyName>mongo-tui</AssemblyName>
+    <ApplicationIcon>../../assets/icons/mango-tui.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +17,7 @@
 
   <ItemGroup>
     <PackageReference Include="Terminal.Gui" />
+    <PackageReference Include="PhotinoX" />
     <PackageReference Include="Serilog.Extensions.Logging" />
     <PackageReference Include="Serilog.Sinks.File" />
   </ItemGroup>
@@ -25,6 +28,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../../assets/icons/mango-tui-256.png;../../assets/icons/mango-tui.ico"
+          Link="%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
     <None Include="..\..\LICENSE;..\..\THIRD-PARTY-LICENSES.md"
           Link="%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"

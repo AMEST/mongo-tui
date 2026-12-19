@@ -26,7 +26,7 @@ public sealed class KeyringKekSource : IKekSource
             return false;
         }
 
-        return await _keyring.GetAsync(KekKey, cancellationToken) is not null;
+        return await _keyring.GetAsync(KekKey, cancellationToken).ConfigureAwait(false) is not null;
     }
 
     public async Task<byte[]?> TryGetKekAsync(CancellationToken cancellationToken)
@@ -50,8 +50,13 @@ public sealed class KeyringKekSource : IKekSource
 
     public async Task<byte[]> CreateAsync(string? password, CancellationToken cancellationToken)
     {
+        if (await HasMaterialAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new DomainException("An encryption key already exists in the OS keyring.");
+        }
+
         var kek = RandomNumberGenerator.GetBytes(KeySize);
-        await _keyring.SetAsync(KekKey, kek, cancellationToken);
+        await _keyring.SetAsync(KekKey, kek, cancellationToken).ConfigureAwait(false);
 
         return kek;
     }
