@@ -34,6 +34,7 @@ public sealed class WebHost
         builder.WebHost.UseKestrel(server => server.Listen(IPAddress.Loopback, options.Port));
         builder.Logging.ClearProviders();
         configure(builder.Services);
+        builder.Services.AddSingleton(options);
         AddWebServices(builder.Services);
         var app = builder.Build();
         app.UseMiddleware<LocalRequestGuard>();

@@ -25,7 +25,8 @@ internal sealed class WebHostFixture(WebApplication application, MemorySettingsS
     public IServiceProvider Services => application.Services;
     public IKekSource PasswordSource => password;
 
-    public static async Task<WebHostFixture> StartAsync(SecurityMode mode = SecurityMode.Password, bool firstRun = false, TimeProvider? clock = null)
+    public static async Task<WebHostFixture> StartAsync(SecurityMode mode = SecurityMode.Password, bool firstRun = false,
+        TimeProvider? clock = null, bool isDesktop = false)
     {
         var store = new MemorySettingsStore();
         if (!firstRun)
@@ -38,7 +39,7 @@ internal sealed class WebHostFixture(WebApplication application, MemorySettingsS
             }
         }
         var source = PasswordSourceFor(store);
-        var app = new WebHost().Build(new WebOptions(0), services =>
+        var app = new WebHost().Build(new WebOptions(0) { IsDesktop = isDesktop }, services =>
         {
             services.AddApplication();
             services.AddSingleton(FakeItEasy.A.Fake<MongoTui.Application.Abstractions.Mongo.IMongoDiagnosticsGateway>());
@@ -47,8 +48,11 @@ internal sealed class WebHostFixture(WebApplication application, MemorySettingsS
             services.AddSingleton(source);
             services.AddSingleton(A.Fake<ICryptoService>());
             services.AddSingleton(A.Fake<IConnectionRepository>());
+            services.AddSingleton(A.Fake<IQueryFileStore>());
+            services.AddSingleton(A.Fake<IQueryHistoryRepository>());
             services.AddSingleton(A.Fake<IStorageTransaction>());
             services.AddSingleton(A.Fake<IMongoGateway>());
+            services.AddSingleton(A.Fake<IMongoShellSessionFactory>());
             services.AddSingleton(A.Fake<ISshTunnelFactory>());
             services.AddSingleton(A.Fake<ITwoFactorPrompt>());
             if (clock is not null) services.AddSingleton(clock);

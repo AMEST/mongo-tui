@@ -9,7 +9,7 @@ internal sealed class DesktopHost(WebHost webHost)
 {
     public int Run(Action<IServiceCollection> configure, Func<Uri, IHostApplicationLifetime, int> runWindow)
     {
-        var app = webHost.Build(new WebOptions(Port: 0), configure);
+        var app = webHost.Build(new WebOptions(Port: 0) { IsDesktop = true }, configure);
         try
         {
             // Cocoa requires its event loop on the process's main thread.

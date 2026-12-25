@@ -3,6 +3,7 @@ namespace MongoTui.Web.Bootstrap;
 /// <summary>Local web mode deliberately exposes no network bind option.</summary>
 public sealed record WebOptions(int Port = 8765, bool OpenBrowser = false, bool Help = false)
 {
+    public bool IsDesktop { get; init; }
     public string Url => $"http://127.0.0.1:{Port}";
 
     public static WebOptions Parse(string[] arguments)

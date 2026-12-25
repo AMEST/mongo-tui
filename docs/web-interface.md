@@ -45,11 +45,12 @@ a session or initialize security. Restart Web to obtain a fresh launch link.
 
 The browser keeps the bearer token in `sessionStorage`, scoped to its origin (including the port)
 and tab, and sends it automatically to API and SignalR. It is not included in distributed JS or
-HTML. The server keeps only token hashes in memory. Sessions expire after eight hours, and all
-sessions end when the Web host restarts. **Sign out** revokes the current session without affecting
-other sessions. The previous `web.basicAuth` SQLite setting is removed on startup.
+HTML. The server keeps only token hashes in memory. Sessions have no time limit and end when the
+host stops. **Sign out** revokes the current session. If the limit of 128 sessions is reached, a
+successful sign-in replaces the oldest session. The previous `web.basicAuth` SQLite setting is
+removed on startup.
 
-Every incoming Blazor action checks session expiry/revocation and a fingerprint of persisted
+Every incoming Blazor action checks session revocation and a fingerprint of persisted
 security settings. Changing the master password or security mode, including in another process,
 revokes previous sessions. An authorized browser performing a security change gets a replacement
 session; first setup binds only the launch-authorized session to the new configuration. A bounded
