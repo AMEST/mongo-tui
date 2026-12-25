@@ -4,7 +4,7 @@ using MongoTui.Web.Services;
 
 namespace MongoTui.Web.Bootstrap;
 
-/// <summary>Checks expiry, logout and persisted key changes on every incoming Blazor action.</summary>
+/// <summary>Checks session revocation and persisted key changes on every incoming Blazor action.</summary>
 public sealed class WebSessionHubFilter(WebSessionStore sessions, WebSecurityStamp stamp) : IHubFilter
 {
     public async ValueTask<object?> InvokeMethodAsync(HubInvocationContext context, Func<HubInvocationContext, ValueTask<object?>> next)
@@ -31,6 +31,6 @@ public sealed class WebSessionHubFilter(WebSessionStore sessions, WebSecuritySta
         catch (Exception) { }
         if (current) return;
         context.Abort();
-        throw new HubException("Web authentication has expired.");
+        throw new HubException("Web authentication is no longer valid.");
     }
 }

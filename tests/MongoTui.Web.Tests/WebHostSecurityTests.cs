@@ -93,15 +93,17 @@ public sealed class WebHostSecurityTests
     }
 
     [Fact]
-    public async Task Should_RejectExpiredSession_WhenAnotherRequestArrives()
+    public async Task Should_AcceptPasswordSession_WhenHostHasRunForDays()
     {
         var clock = new SessionClock();
         await using var host = await WebHostFixture.StartAsync(clock: clock);
         await host.AuthenticateAsync();
 
-        clock.Advance(MongoTui.Web.Services.WebSessionStore.SessionLifetime);
+        clock.Advance(TimeSpan.FromDays(30));
 
-        (await host.Client.GetAsync("/auth/session")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var response = await host.Client.GetAsync("/auth/session");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -191,6 +193,25 @@ public sealed class WebHostSecurityTests
         (await host.Client.PostAsJsonAsync("/auth/launch", new { launch })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         host.Authorize(token);
         (await host.Client.PostAsync("/_blazor/negotiate?negotiateVersion=1", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Should_AcceptLaunchSession_WhenHostHasRunForDays(bool isDesktop)
+    {
+        var clock = new SessionClock();
+        await using var host = await WebHostFixture.StartAsync(SecurityMode.None, clock: clock, isDesktop: isDesktop);
+        var launch = await host.LaunchAsync();
+        using var signIn = await host.Client.PostAsJsonAsync("/auth/launch", new { launch });
+        signIn.EnsureSuccessStatusCode();
+        using var session = JsonDocument.Parse(await signIn.Content.ReadAsStringAsync());
+        host.Authorize(session.RootElement.GetProperty("token").GetString()!);
+        clock.Advance(TimeSpan.FromDays(30));
+
+        using var response = await host.Client.PostAsync("/_blazor/negotiate?negotiateVersion=1", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Theory]

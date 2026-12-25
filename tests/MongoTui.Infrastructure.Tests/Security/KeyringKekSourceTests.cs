@@ -14,6 +14,7 @@ public sealed class KeyringKekSourceTests
     {
         var keyring = A.Fake<IKeyring>();
         A.CallTo(() => keyring.IsAvailable).Returns(true);
+        A.CallTo(() => keyring.GetAsync(KeyringKekSource.KekKey, A<CancellationToken>._)).Returns((byte[]?)null);
         var sut = new KeyringKekSource(keyring);
 
         var kek = await sut.CreateAsync(null, CancellationToken.None);
@@ -21,6 +22,20 @@ public sealed class KeyringKekSourceTests
         kek.Should().HaveCount(32);
         A.CallTo(() => keyring.SetAsync(A<string>._, A<byte[]>.That.Matches(value => value.Length == 32), A<CancellationToken>._))
             .MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
+    public async Task ShouldThrow_DomainException_When_CreationWouldOverwriteAnExistingKey()
+    {
+        var keyring = A.Fake<IKeyring>();
+        A.CallTo(() => keyring.IsAvailable).Returns(true);
+        A.CallTo(() => keyring.GetAsync(KeyringKekSource.KekKey, A<CancellationToken>._)).Returns(new byte[32]);
+        var sut = new KeyringKekSource(keyring);
+
+        var create = () => sut.CreateAsync(null, CancellationToken.None);
+
+        await create.Should().ThrowAsync<DomainException>();
+        A.CallTo(() => keyring.SetAsync(A<string>._, A<byte[]>._, A<CancellationToken>._)).MustNotHaveHappened();
     }
 
     [Fact]

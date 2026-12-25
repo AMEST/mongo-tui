@@ -13,7 +13,7 @@ public sealed class ResxLocalizerTests
     {
         _sut.SetLanguage("en");
 
-        _sut.Get(LocalizationKeys.App.Title).Should().Be("MongoTui");
+        _sut.Get(LocalizationKeys.App.Title).Should().Be("MangoTui");
         _sut.Get(LocalizationKeys.Menu.File).Should().Be("File");
     }
 

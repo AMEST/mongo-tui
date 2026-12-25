@@ -28,6 +28,17 @@ jobs:
     - name: Build
       run: dotnet build --no-restore -c Release
 
+    - name: Verify the desktop launcher passes the ui subcommand
+      run: |
+        scratch=$(mktemp -d)
+        trap 'rm -rf -- "$scratch"' EXIT
+        mkdir "$scratch/MangoTui smoke test"
+        launcher_dir="$scratch/MangoTui smoke test"
+        cp src/MongoTui.Desktop/bin/Release/net10.0/mongo-tui-desktop* "$launcher_dir/"
+        printf '#!/bin/sh\n[ "$#" -eq 1 ] && [ "$1" = ui ]\n' > "$launcher_dir/mongo-tui"
+        chmod +x "$launcher_dir/mongo-tui"
+        "$launcher_dir/mongo-tui-desktop"
+
     - name: Run unit tests with coverage
       run: |
         dotnet test tests/MongoTui.Domain.Tests -c Release --no-build /p:CollectCoverage=true /p:VSTestUseMSBuildOutput=false

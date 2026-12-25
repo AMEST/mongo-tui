@@ -34,6 +34,7 @@ public sealed class WebHost
         builder.WebHost.UseKestrel(server => server.Listen(IPAddress.Loopback, options.Port));
         builder.Logging.ClearProviders();
         configure(builder.Services);
+        builder.Services.AddSingleton(options);
         AddWebServices(builder.Services);
         var app = builder.Build();
         app.UseMiddleware<LocalRequestGuard>();
@@ -60,33 +61,42 @@ public sealed class WebHost
     {
         await using var app = Build(options, configure);
         var logger = app.Services.GetRequiredService<ILogger<WebHost>>();
-        await app.Services.GetRequiredService<ISettingsStore>().DeleteAsync("web.basicAuth", CancellationToken.None);
-        await app.StartAsync();
-        logger.LogInformation("Web interface started on {Address}", options.Url);
-        var launchUrl = await PrintLaunchAsync(app, options);
+        var launchUrl = await StartAsync(app, CancellationToken.None).ConfigureAwait(false);
+        await PrintLaunchAsync(app, launchUrl).ConfigureAwait(false);
         if (options.OpenBrowser)
         {
-            try { Process.Start(new ProcessStartInfo(launchUrl) { UseShellExecute = true }); }
+            try { Process.Start(new ProcessStartInfo(launchUrl.AbsoluteUri) { UseShellExecute = true }); }
             catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
             { logger.LogWarning("Could not open the browser ({ExceptionType})", exception.GetType().Name); }
         }
-        await app.WaitForShutdownAsync();
+        await app.WaitForShutdownAsync().ConfigureAwait(false);
         logger.LogInformation("Web interface stopped");
         return 0;
     }
 
-    // Launch capabilities are printed only to the owner's terminal, never to ILogger.
-    private static async Task<string> PrintLaunchAsync(WebApplication app, WebOptions options)
+    /// <summary>Starts the server and returns a one-time sign-in link using its bound port.</summary>
+    public async Task<Uri> StartAsync(WebApplication app, CancellationToken cancellationToken)
     {
-        var state = await app.Services.GetRequiredService<WebSecurityStamp>().ReadAsync(CancellationToken.None);
+        await app.Services.GetRequiredService<ISettingsStore>()
+            .DeleteAsync("web.basicAuth", cancellationToken).ConfigureAwait(false);
+        await app.StartAsync(cancellationToken).ConfigureAwait(false);
+        var address = new Uri(app.Urls.Single());
+        app.Services.GetRequiredService<ILogger<WebHost>>().LogInformation("Web interface started on {Address}", address);
+        var state = await app.Services.GetRequiredService<WebSecurityStamp>()
+            .ReadAsync(cancellationToken).ConfigureAwait(false);
         var token = app.Services.GetRequiredService<WebSessionStore>().CreateLaunchToken(state.Revision);
-        var url = options.Url + "/#launch=" + token;
+        return new UriBuilder(address) { Fragment = "launch=" + token }.Uri;
+    }
+
+    // Launch capabilities are printed only to the owner's terminal, never to ILogger.
+    private static async Task PrintLaunchAsync(WebApplication app, Uri url)
+    {
         using var scope = app.Services.CreateScope();
         var text = scope.ServiceProvider.GetRequiredService<WebText>();
-        text.SetLanguage(await app.Services.GetRequiredService<SettingsService>().GetLanguageAsync(CancellationToken.None));
-        await Console.Out.WriteLineAsync(text.Format(LocalizationKeys.WebAuth.StartupLink, url));
-        await Console.Out.WriteLineAsync(text[LocalizationKeys.WebAuth.StartupHint]);
-        return url;
+        text.SetLanguage(await app.Services.GetRequiredService<SettingsService>()
+            .GetLanguageAsync(CancellationToken.None).ConfigureAwait(false));
+        await Console.Out.WriteLineAsync(text.Format(LocalizationKeys.WebAuth.StartupLink, url)).ConfigureAwait(false);
+        await Console.Out.WriteLineAsync(text[LocalizationKeys.WebAuth.StartupHint]).ConfigureAwait(false);
     }
 
     private static void AddWebServices(IServiceCollection services)

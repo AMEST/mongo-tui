@@ -3,6 +3,7 @@
 
 # macOS
 .DS_Store
+/MangoTui.app/
 
 # User-specific files
 *.suo

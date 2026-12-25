@@ -4,6 +4,10 @@
 `mongo-tui` retains the terminal interface. `web --help` prints usage and exits.
 Run from source with `dotnet run --project src/MongoTui.TUI -- web --open`.
 
+`mongo-tui ui` opens this interface in a PhotinoX window using a free IPv4 loopback port and the
+one-time launch link. Closing its main window stops Kestrel. The desktop launcher runs this same
+command from the release directory or the macOS app bundle.
+
 Available since **0.8.0**. Self-contained release archives include both .NET and ASP.NET Core;
 framework-dependent builds require both 10.0 runtimes even when starting in TUI mode.
 See [installation](requirements.md) and [release preparation](releasing.md).
@@ -41,11 +45,12 @@ a session or initialize security. Restart Web to obtain a fresh launch link.
 
 The browser keeps the bearer token in `sessionStorage`, scoped to its origin (including the port)
 and tab, and sends it automatically to API and SignalR. It is not included in distributed JS or
-HTML. The server keeps only token hashes in memory. Sessions expire after eight hours, and all
-sessions end when the Web host restarts. **Sign out** revokes the current session without affecting
-other sessions. The previous `web.basicAuth` SQLite setting is removed on startup.
+HTML. The server keeps only token hashes in memory. Sessions have no time limit and end when the
+host stops. **Sign out** revokes the current session. If the limit of 128 sessions is reached, a
+successful sign-in replaces the oldest session. The previous `web.basicAuth` SQLite setting is
+removed on startup.
 
-Every incoming Blazor action checks session expiry/revocation and a fingerprint of persisted
+Every incoming Blazor action checks session revocation and a fingerprint of persisted
 security settings. Changing the master password or security mode, including in another process,
 revokes previous sessions. An authorized browser performing a security change gets a replacement
 session; first setup binds only the launch-authorized session to the new configuration. A bounded

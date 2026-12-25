@@ -13,8 +13,8 @@ namespace MongoTui.TUI.Tests.Views;
 public sealed class AboutDialogTests
 {
     [Theory]
-    [InlineData("en", "About MongoTui", "A terminal user interface for MongoDB.", "Version: ", "Co-author: ")]
-    [InlineData("ru", "О MongoTui", "Терминальный интерфейс для MongoDB.", "Версия: ", "Соавтор: ")]
+    [InlineData("en", "About MangoTui", "A terminal user interface for MongoDB.", "Version: ", "Co-author: ")]
+    [InlineData("ru", "О MangoTui", "Терминальный интерфейс для MongoDB.", "Версия: ", "Соавтор: ")]
     public void Should_ShowLocalizedInformationAndEntryAssemblyVersion_WhenOpened(
         string language, string title, string description, string versionLabel, string coAuthorLabel)
     {
@@ -27,7 +27,7 @@ public sealed class AboutDialogTests
 
         dialog.Title.Should().Be(title);
         dialog.SubViews.OfType<Label>().Select(label => label.Text)
-            .Should().Contain(["MongoTui", description, versionLabel + version,
+            .Should().Contain(["MangoTui", description, versionLabel + version,
                 "MIT License", "Copyright (c) 2026 Klabukov Erik (AMEST)",
                 coAuthorLabel + "Medvedev Denis (medved91)"]);
     }

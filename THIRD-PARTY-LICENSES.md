@@ -68,6 +68,8 @@ Includes packages used to build the application, such as analyzers, as well as r
 | [MongoDB.Bson](https://www.nuget.org/packages/MongoDB.Bson/3.12.0) | 3.12.0 | [Apache-2.0](#apache-20) | Copyright © 2010-present MongoDB Inc. |
 | [MongoDB.Driver](https://www.nuget.org/packages/MongoDB.Driver/3.12.0) | 3.12.0 | [Apache-2.0](#apache-20) | Copyright © 2010-present MongoDB Inc. |
 | [Onigwrap](https://www.nuget.org/packages/Onigwrap/1.0.11) | 1.0.11 | [MIT](#mit) | Copyright (c) 2024 Aikawa Yataro |
+| [PhotinoX](https://www.nuget.org/packages/PhotinoX/5.6.0) | 5.6.0 | [Apache-2.0](#apache-20) | Copyright (c) ivanvoyager, TryPhotino 2026 |
+| [PhotinoX.Native](https://www.nuget.org/packages/PhotinoX.Native/5.6.0) | 5.6.0 | [Apache-2.0](#apache-20) | ivanvoyager, TryPhotino |
 | [Serilog](https://www.nuget.org/packages/Serilog/4.4.0) | 4.4.0 | [Apache-2.0](#apache-20) | Copyright © Serilog Contributors |
 | [Serilog.Extensions.Logging](https://www.nuget.org/packages/Serilog.Extensions.Logging/10.0.0) | 10.0.0 | [Apache-2.0](#apache-20) | **Authors:** Microsoft,Serilog Contributors |
 | [Serilog.Sinks.File](https://www.nuget.org/packages/Serilog.Sinks.File/7.0.0) | 7.0.0 | [Apache-2.0](#apache-20) | **Authors:** Serilog Contributors |

@@ -1,4 +1,4 @@
-# MongoTui
+# MangoTui
 
 [English](README.md) | **Русский**
 
@@ -51,28 +51,46 @@ macOS и Windows; интерфейс доступен на русском и а�
 
 ### macOS — обязательно перед первым запуском
 
-**Релизные сборки не подписаны и не нотаризованы, поэтому Gatekeeper блокирует скачанное приложение.**   
-Перед первым запуском скачанной сборки откройте терминал в каталоге распакованного приложения
-и снимите атрибут карантина с исполняемого файла и нативных библиотек:
+Для консольной версии скачайте `mongotui-osx-arm64.tar.gz` для Apple Silicon или
+`mongotui-osx-x64.tar.gz` для Intel. Откройте терминал в каталоге распакованного доверенного релиза.
+Перед первым запуском рекурсивно снимите карантин с `mongo-tui` и его нативных библиотек.
 
 ```sh
-xattr -d com.apple.quarantine ./mongo-tui
-xattr -d com.apple.quarantine ./libe_sqlite3.dylib
-xattr -d com.apple.quarantine ./libonigwrap.dylib
-chmod +x ./mongo-tui
+xattr -dr com.apple.quarantine .
 ./mongo-tui
+```
+
+Для оконного режима скачайте `MangoTUI.app.zip`. Внутри только `MangoTui.app` для Apple Silicon и Intel.
+Требуется macOS 26 или новее. Переместите приложение в свой каталог «Программы» и перед первым
+запуском рекурсивно снимите карантин со всего пакета.
+
+```sh
+mkdir -p "$HOME/Applications"
+mv ./MangoTui.app "$HOME/Applications/"
+xattr -dr com.apple.quarantine "$HOME/Applications/MangoTui.app"
+open "$HOME/Applications/MangoTui.app"
 ```
 
 ### Linux
 
+Установите [WebKitGTK 4.1](docs/requirements-ru.md#системные-библиотеки-и-net). Распакуйте архив в
+постоянный каталог и добавьте MangoTui в меню приложений.
+
 ```sh
-chmod +x ./mongo-tui
-./mongo-tui
+sh ./install-desktop.sh
 ```
 
 ### Windows
 
-Запустите `mongo-tui.exe`.
+Убедитесь, что установлен [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section).
+Распакуйте архив в постоянный каталог и запустите `install-desktop.bat`, чтобы создать ярлык MangoTui
+на рабочем столе. Также можно запустить `mongo-tui-desktop.exe` напрямую.
+
+## Оконный интерфейс
+
+Выполните `mongo-tui ui` или запустите desktop-лаунчер. Приложение откроет окно WebView на свободном
+локальном порту, выполнит вход по одноразовой ссылке и остановит сервер при закрытии главного окна.
+Команда `mongo-tui` без аргументов открывает терминальный интерфейс.
 
 ## Веб-интерфейс
 
@@ -203,6 +221,9 @@ PageUp/PageDown прокручивают на страницу. При пере�
 
 Подключения, настройки и история хранятся в `~/.mongotui/mongotui.db`
 (на Windows — `%USERPROFILE%\.mongotui\mongotui.db`). `MONGOTUI_DATA_DIR` меняет каталог данных.
+Все три режима используют эту же базу и существующую запись `com.amest.mongotui` в системном хранилище ключей.
+В отдельном тестовом каталоге выбирайте мастер-пароль или локальный файл ключа, чтобы хранить
+его отдельно от ключа рабочей установки.
 Логи находятся в его подкаталоге `logs`. Текст shell-запросов сохраняется в истории, но не в логах.
 
 Пароли подключений и API-ключ ИИ шифруются ключом, который защищён выбранным режимом безопасности. В режиме **Без мастер-пароля** ключ хранится в `~/.mongotui/kek.key` с правами только для владельца; любой, кто прочитает этот файл, сможет расшифровать секреты.
@@ -210,6 +231,18 @@ PageUp/PageDown прокручивают на страницу. При пере�
 Уровень логирования выбирается в «Настройки → Логирование» в TUI или Web, сохраняется в локальной БД и применяется без перезапуска; см. [настройки логирования](docs/logging.md).
 
 ## Разработка
+
+Для локальной сборки нужен .NET 10 SDK. На Windows запускайте скрипт из Git Bash.
+
+```sh
+./scripts/build-desktop.sh                  # Текущая платформа, результат в artifacts/desktop/<rid>/
+./scripts/build-macos-app.sh                # На macOS, результат в artifacts/macos/<rid>/
+./scripts/build-macos-app.sh osx-x64 0.11.0  # Можно указать архитектуру и версию
+```
+
+На Apple Silicon собранное приложение открывается командой `open artifacts/macos/osx-arm64/MangoTui.app`.
+В обычной сборке запускайте `mongo-tui-desktop` (`.exe` на Windows). Локальная сборка для Windows
+ищет `mongosh` в `PATH`, если он отсутствует в `thirdparty`.
 
 [Сборка, запуск и тесты](docs/requirements-ru.md#сборка-из-исходников) ·
 [Публикация сборки](docs/requirements-ru.md#публикация-сборки) ·

@@ -22,19 +22,28 @@ public sealed class WebSessionStoreTests
     }
 
     [Fact]
-    public void Should_ExpireBothKindsOfToken_WhenTheirLifetimeEnds()
+    public void Should_ExpireLaunchToken_WhenItsLifetimeEnds()
     {
         var clock = new SessionClock();
         var sessions = new WebSessionStore(clock);
         var launch = sessions.CreateLaunchToken("revision");
-        var session = sessions.Create("revision");
 
         clock.Advance(WebSessionStore.LaunchLifetime);
 
         sessions.RedeemLaunchToken(launch, "revision").Should().BeNull();
-        sessions.Authenticate(session, "revision").Should().NotBeNull();
-        clock.Advance(WebSessionStore.SessionLifetime);
-        sessions.Authenticate(session, "revision").Should().BeNull();
+    }
+
+    [Fact]
+    public void Should_ReplaceOldestSession_WhenNewSignInReachesCapacity()
+    {
+        var sessions = new WebSessionStore(new SessionClock());
+        var existing = Enumerable.Range(0, 128).Select(_ => sessions.Create("revision")).ToArray();
+
+        var latest = sessions.Create("revision");
+
+        sessions.Authenticate(existing[0], "revision").Should().BeNull();
+        existing.Skip(1).Should().OnlyContain(token => sessions.Authenticate(token, "revision") != null);
+        sessions.Authenticate(latest, "revision").Should().NotBeNull();
     }
 
     [Fact]

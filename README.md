@@ -1,9 +1,9 @@
-# MongoTui
+# MangoTui
 
 **English** | [Русский](README_RU.md)
 
-A MongoDB client for your terminal and browser. Browse databases, run queries, edit documents,
-and manage connections from the TUI or local Web interface. Available for Linux, macOS and Windows,
+A MongoDB client for your terminal, desktop and browser. Browse databases, run queries, edit documents,
+and manage connections. Available for Linux, macOS and Windows,
 with English and Russian interfaces.
 
 | Main window | Connection manager |
@@ -51,28 +51,46 @@ Run `mongo-tui --version` to check the build version, license and author credits
 
 ### macOS — required before first launch
 
-**Release binaries are unsigned and not notarized, so Gatekeeper blocks downloaded builds.**   
-Before launching a downloaded build for the first time, open a terminal in the extracted
-application directory and remove the quarantine attribute from the executable and its libraries:
+For the CLI, download `mongotui-osx-arm64.tar.gz` for Apple Silicon or `mongotui-osx-x64.tar.gz`
+for Intel. Open a terminal in the extracted directory of the trusted release. Before first launch,
+recursively clear quarantine on `mongo-tui` and its bundled native libraries.
 
 ```sh
-xattr -d com.apple.quarantine ./mongo-tui
-xattr -d com.apple.quarantine ./libe_sqlite3.dylib
-xattr -d com.apple.quarantine ./libonigwrap.dylib
-chmod +x ./mongo-tui
+xattr -dr com.apple.quarantine .
 ./mongo-tui
+```
+
+For the desktop window, download `MangoTUI.app.zip`. It contains a single `MangoTui.app` for both
+Apple Silicon and Intel and requires macOS 26 or later. Move the app to your Applications folder and
+recursively clear quarantine on the whole bundle before opening it.
+
+```sh
+mkdir -p "$HOME/Applications"
+mv ./MangoTui.app "$HOME/Applications/"
+xattr -dr com.apple.quarantine "$HOME/Applications/MangoTui.app"
+open "$HOME/Applications/MangoTui.app"
 ```
 
 ### Linux
 
+With [WebKitGTK 4.1 installed](docs/requirements.md#system-libraries-and-net), extract the archive to
+its permanent location and create a MangoTui entry in your application menu.
+
 ```sh
-chmod +x ./mongo-tui
-./mongo-tui
+sh ./install-desktop.sh
 ```
 
 ### Windows
 
-Run `mongo-tui.exe`.
+With the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section),
+extract the archive to its permanent location and run `install-desktop.bat` to create a MangoTui
+shortcut on your desktop. You can also launch `mongo-tui-desktop.exe` directly.
+
+## Desktop interface
+
+Run `mongo-tui ui` or use the desktop launcher. The app opens its WebView on a free local port, signs
+in automatically with a one-time link, and shuts down the server when you close the main window.
+Run `mongo-tui` without arguments for the terminal interface.
 
 ## Web interface
 
@@ -201,6 +219,9 @@ names with their BSON types, so it can draft queries against the real schema.
 
 Connections, settings and history are stored in `~/.mongotui/mongotui.db`
 (`%USERPROFILE%\.mongotui\mongotui.db` on Windows). `MONGOTUI_DATA_DIR` overrides the data directory.
+All three modes use this same database and the existing `com.amest.mongotui` system keyring service.
+For a separate test directory, choose a master password or a local key file to keep its encryption
+material separate from your regular installation.
 Logs are in its `logs` subdirectory. Shell query text is stored in history; it is excluded from logs.
 
 Connection passwords and the AI API key are encrypted with a key protected by the selected security mode. In **No master password** mode the key is stored in `~/.mongotui/kek.key` with user-only permissions; anyone who can read that file can decrypt the secrets.
@@ -208,6 +229,18 @@ Connection passwords and the AI API key are encrypted with a key protected by th
 Choose the logging level in Settings → Logging in TUI or Web. The preference is stored in the local database and applied without restarting; see [logging configuration](docs/logging.md).
 
 ## Development
+
+Run these scripts with the .NET 10 SDK to build a desktop package locally. On Windows, use Git Bash.
+
+```sh
+./scripts/build-desktop.sh                  # Current platform, output in artifacts/desktop/<rid>/
+./scripts/build-macos-app.sh                # On macOS, output in artifacts/macos/<rid>/
+./scripts/build-macos-app.sh osx-x64 0.11.0  # Optional runtime identifier and version
+```
+
+On Apple Silicon, open the local build with `open artifacts/macos/osx-arm64/MangoTui.app` after
+building it. The portable package contains `mongo-tui-desktop` (`.exe` on Windows). Local Windows
+builds look for `mongosh` on `PATH` when it is absent from `thirdparty`.
 
 [Build, run and test](docs/requirements.md#build-from-source) ·
 [Publish a build](docs/requirements.md#publish-a-build) ·

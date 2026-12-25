@@ -76,16 +76,14 @@ export PATH="$(brew --prefix openssh)/bin:$PATH"
 mkdir -p ./mongotui
 tar -xzf ./mongotui-osx-arm64.tar.gz -C ./mongotui
 cd ./mongotui
-xattr -d com.apple.quarantine ./mongo-tui
-xattr -d com.apple.quarantine ./libe_sqlite3.dylib
-xattr -d com.apple.quarantine ./libonigwrap.dylib
-chmod +x ./mongo-tui
+xattr -dr com.apple.quarantine .
 ./mongo-tui
 ```
 
-**Скачанные бинарники не подписаны и не нотаризованы. Перед первым запуском обязательно
-снимите карантин, чтобы пройти Gatekeeper.** Сообщение `No such xattr` означает, что у файла
-уже нет атрибута карантина; продолжайте выполнять остальные команды.
+Рекурсивная команда снимает карантин с бинарников и библиотек, включая `PhotinoX.Native.dylib`.
+Для оконной версии на Apple Silicon или Intel скачайте `MangoTUI.app.zip` и воспользуйтесь
+[инструкцией по установке `.app`](../README_RU.md#macos--обязательно-перед-первым-запуском).
+Перед запуском `.app` обязательно снимите карантин со всего пакета.
 
 ## Linux
 
@@ -127,6 +125,9 @@ sudo dnf install -y openssh-clients
 sudo apt-get update
 sudo apt-get install -y ca-certificates libc6 libgcc-s1 libgssapi-krb5-2 libicu74 libssl3t64 libstdc++6 tzdata zlib1g
 ```
+
+Для оконного режима нужны также WebKitGTK 4.1 и libnotify. На Ubuntu 24.04 выполните
+`sudo apt-get install -y libwebkit2gtk-4.1-0 libnotify4`.
 
 Для framework-dependent сборки на **Ubuntu 24.04** установите runtime:
 

@@ -12,10 +12,10 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="App.Title" xml:space="preserve"><value>MongoTui</value></data>
+  <data name="App.Title" xml:space="preserve"><value>MangoTui</value></data>
   <data name="Menu.Help" xml:space="preserve"><value>Help</value></data>
   <data name="Menu.Help.About" xml:space="preserve"><value>About...</value></data>
-  <data name="About.Title" xml:space="preserve"><value>About MongoTui</value></data>
+  <data name="About.Title" xml:space="preserve"><value>About MangoTui</value></data>
   <data name="About.Description" xml:space="preserve"><value>A terminal user interface for MongoDB.</value></data>
   <data name="About.Version" xml:space="preserve"><value>Version: {0}</value></data>
   <data name="About.License" xml:space="preserve"><value>MIT License</value></data>

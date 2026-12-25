@@ -11,11 +11,11 @@ namespace MongoTui.Web.Tests;
 public sealed class WebSessionHubFilterTests
 {
     [Theory]
-    [InlineData("valid")]
-    [InlineData("revoked")]
-    [InlineData("expired")]
-    [InlineData("changed")]
-    public async Task Should_RevalidateOpenConnection_WhenSessionChanges(string change)
+    [InlineData("valid", true)]
+    [InlineData("revoked", false)]
+    [InlineData("elapsed", true)]
+    [InlineData("changed", false)]
+    public async Task Should_RevalidateOpenConnection_WhenReceivingAction(string change, bool allowed)
     {
         var clock = new SessionClock();
         var store = new MemorySettingsStore();
@@ -31,7 +31,7 @@ public sealed class WebSessionHubFilterTests
         var filter = new WebSessionHubFilter(sessions, stamp);
         await filter.OnConnectedAsync(new HubLifetimeContext(caller, provider, hub), _ => Task.CompletedTask);
         if (change == "revoked") sessions.Revoke(id);
-        if (change == "expired") clock.Advance(WebSessionStore.SessionLifetime);
+        if (change == "elapsed") clock.Advance(TimeSpan.FromDays(30));
         if (change == "changed") await store.SetAsync("security.kek_salt", "changed", CancellationToken.None);
         var context = new HubInvocationContext(caller, provider, hub, typeof(ProbeHub).GetMethod(nameof(ProbeHub.Query))!, []);
         var invoked = false;
@@ -39,8 +39,8 @@ public sealed class WebSessionHubFilterTests
         var error = await Record.ExceptionAsync(async () => await filter.InvokeMethodAsync(context,
             _ => { invoked = true; return ValueTask.FromResult<object?>("query executed"); }));
 
-        invoked.Should().Be(change == "valid");
-        if (change != "valid")
+        invoked.Should().Be(allowed);
+        if (!allowed)
         {
             error.Should().BeOfType<HubException>();
             A.CallTo(() => caller.Abort()).MustHaveHappenedOnceExactly();

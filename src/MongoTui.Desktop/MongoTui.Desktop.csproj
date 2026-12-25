@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <OutputType Condition="$(RuntimeIdentifier.StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">WinExe</OutputType>
+    <AssemblyName>mongo-tui-desktop</AssemblyName>
+    <ApplicationIcon>../../assets/icons/mango-tui.ico</ApplicationIcon>
+  </PropertyGroup>
+</Project>
